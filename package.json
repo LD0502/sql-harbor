@@ -54,7 +54,7 @@
     "extraResources": [
       {
         "from": "resources/sql-wasm.wasm",
-        "to": "resources/sql-wasm.wasm"
+        "to": "sql-wasm.wasm"
       }
     ],
     "win": {

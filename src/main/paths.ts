@@ -2,13 +2,21 @@
 // 不 import electron（保持主进程引擎可脱离 Electron 做纯 Node 冒烟测试）。
 import * as path from 'node:path';
 
+// 是否打包后的运行时（Electron 会注入 resourcesPath；纯 Node 冒烟测试没有它）
 export function isAppMode(): boolean {
-  return process.type === 'browser' ? false : (process as unknown as { appIsPackaged?: boolean }).appIsPackaged ?? false;
+  return typeof (process as unknown as { resourcesPath?: string }).resourcesPath === 'string';
 }
 
-/** resources/ 目录：开发环境为项目根 resources/；打包后为 extraResources 解压位置。 */
+/** resources/ 目录：
+ *  - 打包：Electron 注入的 process.resourcesPath（win-unpacked/resources，extraResources 落地处）
+ *  - 开发：项目根 resources/（scripts/copy-wasm.mjs 复制） */
 export function resourcesDir(): string {
-  return isAppMode()
-    ? path.join((process as unknown as { resourcesPath?: string }).resourcesPath ?? '', 'resources')
-    : path.join(process.cwd(), 'resources');
+  const rp = (process as unknown as { resourcesPath?: string }).resourcesPath;
+  if (typeof rp === 'string' && rp.length > 0) return rp;
+  return path.join(process.cwd(), 'resources');
+}
+
+/** 主进程 dist/main 目录（__dirname 由 tsc 编译而来）——用于 asar 内 node_modules 兜底。 */
+export function mainDir(): string {
+  return __dirname;
 }

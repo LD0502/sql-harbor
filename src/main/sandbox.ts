@@ -5,7 +5,7 @@
 import initSqlJs, { Database } from 'sql.js';
 import * as path from 'node:path';
 import { existsSync } from 'node:fs';
-import { resourcesDir } from './paths';
+import { resourcesDir, mainDir } from './paths';
 import { transpile, splitStatements, isDdl } from './transpile';
 import { DEMO_DB, DEMO_SEED } from './demoDb';
 import type { Exercise, ExerciseReport, RunResult, TableMeta, Dialect } from '../shared/types';
@@ -15,15 +15,19 @@ type SqlJsStatic = import('sql.js').SqlJsStatic;
 let sqlJsPromise: Promise<SqlJsStatic> | null = null;
 
 function wasmPath(): string {
-  // 开发环境: resources/sql-wasm.wasm（scripts/copy-wasm.mjs 复制）
-  // 打包环境: resources/extraResources
+  // 按优先级找 WASM：
+  //  1. 打包 extraResources（resources/sql-wasm.wasm，to 字段直落 resources 根）
+  //  2. 开发/项目根 resources/
+  //  3. asar 内自带 node_modules（双保险）
+  //  4. 进程 cwd 的 node_modules（纯 Node 冒烟测试兜底）
   const candidates = [
     path.join(resourcesDir(), 'sql-wasm.wasm'),
-    path.join(process.cwd(), 'resources', 'sql-wasm.wasm')
+    path.join(process.cwd(), 'resources', 'sql-wasm.wasm'),
+    path.join(mainDir(), '..', '..', 'node_modules', 'sql.js', 'dist', 'sql-wasm.wasm'),
+    path.join(process.cwd(), 'node_modules', 'sql.js', 'dist', 'sql-wasm.wasm')
   ];
   for (const c of candidates) if (existsSync(c)) return c;
-  // 最后兜底：直接从 node_modules 拿（仅开发环境可用）
-  return path.join(process.cwd(), 'node_modules', 'sql.js', 'dist', 'sql-wasm.wasm');
+  return candidates[0];
 }
 
 export async function getSqlJs(): Promise<SqlJsStatic> {
