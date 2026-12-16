@@ -48,20 +48,35 @@ function getTedious(): TediousModule {
 
 async function mssqlQuery(cfg: ConnConfig, sql: string): Promise<QueryResult> {
   const T = getTedious();
-  const conn = new T.Connection({
+  const isPipe = cfg.instanceName && !cfg.port; // 命名实例走 Named Pipes，不需要 TCP 端口
+  const connOpts: Record<string, unknown> = {
+    database: cfg.database || 'master',
+    encrypt: false,
+    trustServerCertificate: true,
+    appName: 'SQL-Harbor',
+    connectTimeout: 15000,
+    requestTimeout: 30000
+  };
+  if (isPipe) {
+    connOpts.instanceName = cfg.instanceName; // 让 tedious 自动查 SPN/管道
+  }
+  const base: Record<string, unknown> = {
     server: cfg.server,
-    port: cfg.port || 1433,
-    options: {
-      database: cfg.database || 'master',
-      encrypt: false,
-      trustServerCertificate: true,
-      appName: 'SQL-Harbor'
-    },
-    authentication: {
-      type: 'default',
-      options: { userName: cfg.user, password: cfg.password }
-    }
-  });
+    options: connOpts
+  };
+  if (!isPipe && cfg.port) base.port = cfg.port;
+  else if (!isPipe) base.port = 1433;
+
+  // 认证：ntlm=Windows 身份验证，default=SQL 身份验证
+  const authType = cfg.authType === 'ntlm' ? 'ntlm' : 'default';
+  const authOpts: Record<string, unknown> = cfg.authType === 'ntlm'
+    ? { domain: cfg.domain || '', userName: cfg.user || '', password: cfg.password || '' }
+    : { userName: cfg.user || '', password: cfg.password || '' };
+
+  const conn = new T.Connection({
+    ...base,
+    authentication: { type: authType, options: authOpts }
+  } as unknown);
 
   try {
     await withTimeout(

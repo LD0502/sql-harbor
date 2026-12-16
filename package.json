@@ -13,7 +13,11 @@
     "start": "npm run build && electron .",
     "test": "npm run build && node scripts/smoke.mjs",
     "dist": "npm run build && electron-builder",
-    "pack": "npm run build && electron-builder --dir"
+    "pack": "npm run build && electron-builder --dir",
+    "build:web": "node scripts/copy-web-wasm.mjs && tsc -p tsconfig.main.json && vite build -c vite.web.config.ts",
+    "web": "node server.js",
+    "web:dev": "node scripts/copy-web-wasm.mjs && concurrently -k \"vite -c vite.web.config.ts\" \"node server.js\"",
+    "web:build": "npm run build:web"
   },
   "dependencies": {
     "oracledb": "^6.1.0",
@@ -47,8 +51,14 @@
   "build": {
     "appId": "com.sqlharbor.app",
     "productName": "SQL Harbor",
+    "directories": {
+      "output": "release"
+    },
     "files": [
-      "dist/**/*",
+      "dist/main/**/*",
+      "dist/preload/**/*",
+      "dist/shared/**/*",
+      "dist/renderer/**/*",
       "package.json"
     ],
     "extraResources": [

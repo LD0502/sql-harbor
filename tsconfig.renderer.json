@@ -13,5 +13,10 @@
     "useDefineForClassFields": true,
     "types": ["vite/client"]
   },
-  "include": ["src/renderer/src/**/*.ts", "src/renderer/src/**/*.tsx", "src/shared/**/*.ts"]
+  "include": [
+    "src/renderer/src/**/*.ts",
+    "src/renderer/src/**/*.tsx",
+    "src/web/**/*.ts",
+    "src/shared/**/*.ts"
+  ]
 }

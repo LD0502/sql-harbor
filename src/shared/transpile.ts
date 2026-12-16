@@ -83,6 +83,13 @@ export function transpile(sql: string, dialect: 'tsql' | 'oracle' | 'plsql'): Tr
         notes.push('ROWNUM <= n 已转译成 LIMIT n');
       }
     }
+    // FETCH FIRST n ROWS ONLY -> 追加 LIMIT n（SQL:2008 标准分页，SQLite 不支持 FETCH 子句）
+    const ff = out.match(/\bFETCH\s+FIRST\s+(\d+)\s+ROWS?\s+ONLY\b/i);
+    if (ff) {
+      out = out.replace(/\bFETCH\s+FIRST\s+(?:\d+)\s+ROWS?\s+ONLY\b/i, '');
+      out = out + `\nLIMIT ${ff[1]}`;
+      notes.push('FETCH FIRST n ROWS ONLY 已转译成 LIMIT n（真实 Oracle 用 FETCH 子句）');
+    }
     // TO_CHAR/TO_DATE 不转译，仅提示
     if (/\bTO_CHAR\s*\(/i.test(out)) notes.push('TO_CHAR() 沙箱内不转译；真实 Oracle 会格式化输出');
     // Oracle 数据类型映射（建表场景）

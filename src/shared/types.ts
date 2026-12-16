@@ -62,11 +62,15 @@ export interface SandboxInfo {
 export interface ConnConfig {
   kind: 'mssql' | 'oracle';
   server: string;
-  port: number;
+  port?: number;             // 命名实例走 Named Pipes 时不需要端口
   user: string;
   password: string;
   database?: string;
-  // oracle 专用：thin 模式无需 Instant Client；留作扩展
+  // mssql 专用
+  instanceName?: string;     // 命名实例（如 'SQLEXPRESS'），走 Named Pipes
+  authType?: 'default' | 'ntlm'; // default=SQL 身份验证，ntlm=Windows 身份验证
+  domain?: string;           // Windows 认证的域（本机登录可留空）
+  // oracle 专用
   connectString?: string;
 }
 

@@ -1,4 +1,5 @@
 import { contextBridge, ipcRenderer } from 'electron';
+import type { SqlHarborApi } from '../shared/api';
 import type {
   Exercise,
   ExerciseReport,
@@ -12,7 +13,7 @@ import type {
 } from '../shared/types';
 
 // 预加载层：只暴露最小、类型化的 API，渲染端拿不到 node / ipcRenderer 原物。
-const api = {
+const api: SqlHarborApi = {
   sandbox: {
     openDemo(): Promise<{ ok: boolean }> {
       return ipcRenderer.invoke('sandbox:openDemo');
@@ -50,4 +51,4 @@ const api = {
 
 contextBridge.exposeInMainWorld('sqlHarbor', api);
 
-export type SqlHarborApi = typeof api;
+export type { SqlHarborApi } from '../shared/api';
