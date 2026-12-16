@@ -74,6 +74,101 @@ INSERT INTO orders VALUES (107, 3, 12800.0, NULL, 'pending', '2026-09-22');
 INSERT INTO orders VALUES (108, 4, 3500.0, 100.0, 'paid', '2026-11-03');
 `;
 
+// 「教务系统」题库的种子数据（第 7 课 27 题共用；练习沙箱彼此隔离，seed 自包含）。
+// 数据设计要点（各题答案可确定性验证）：
+// - 学号/课程号/工号用 TEXT（'001' 样式），与题面一致
+// - 007 号未选课（左连接 / NOT IN 题）；005 号 301 课程缺考（Grade = NULL）
+// - 05 号教师刘洋职称 NULL（"职称不为空"题）
+// - 课程均分：101=94、201=85、301=81、401=78（均为整数）
+// - 教师整体均分（该教师所教全部课程所有成绩的平均）：李强(02)=89、张三丰(01)=81、王芳(03)=78
+//   → 唯一"课程均分高于教师整体均分"的课程是 101（94>89）；张三丰/王芳各只教一门课，课程均分=整体均分（严格大于不成立）
+// - 学生均分：001=88、002=90、003=95、004=86、005=68（≤70 被过滤）、006=71.5，互不并列
+const UNIS = `
+CREATE TABLE Department (
+  DeptNo TEXT PRIMARY KEY,
+  DeptName TEXT NOT NULL,
+  Location TEXT
+);
+INSERT INTO Department VALUES ('1', '计算机系', 'C 楼');
+INSERT INTO Department VALUES ('2', '数学系', 'A 楼');
+INSERT INTO Department VALUES ('3', '物理系', 'B 楼');
+
+CREATE TABLE Teacher (
+  Tno TEXT PRIMARY KEY,
+  Tname TEXT NOT NULL,
+  Prof TEXT,
+  DeptNo TEXT,
+  FOREIGN KEY (DeptNo) REFERENCES Department(DeptNo)
+);
+INSERT INTO Teacher VALUES ('01', '张三丰', 'Professor', '2');
+INSERT INTO Teacher VALUES ('02', '李强', 'AssociateProfessor', '1');
+INSERT INTO Teacher VALUES ('03', '王芳', 'Lecturer', '3');
+INSERT INTO Teacher VALUES ('04', '赵磊', 'Lecturer', '1');
+INSERT INTO Teacher VALUES ('05', '刘洋', NULL, NULL);
+
+CREATE TABLE Student (
+  Sno TEXT PRIMARY KEY,
+  Sname TEXT NOT NULL,
+  Ssex TEXT CHECK (Ssex IN ('男', '女')),
+  Sclass TEXT NOT NULL,
+  Nation TEXT NOT NULL DEFAULT '汉族'
+);
+INSERT INTO Student VALUES ('001', '张三', '男', '202601', '汉族');
+INSERT INTO Student VALUES ('002', '李四', '女', '202602', '汉族');
+INSERT INTO Student VALUES ('003', '王五', '男', '202601', '汉族');
+INSERT INTO Student VALUES ('004', '赵六', '女', '202602', '汉族');
+INSERT INTO Student VALUES ('005', '钱七', '男', '202603', '汉族');
+INSERT INTO Student VALUES ('006', '孙八', '女', '202603', '汉族');
+INSERT INTO Student VALUES ('007', '周九', '男', '202603', '汉族');
+
+CREATE TABLE Course (
+  Cno TEXT PRIMARY KEY,
+  Cname TEXT NOT NULL,
+  Tno TEXT,
+  FOREIGN KEY (Tno) REFERENCES Teacher(Tno)
+);
+INSERT INTO Course VALUES ('101', '数据库', '02');
+INSERT INTO Course VALUES ('201', 'Java 程序设计', '02');
+INSERT INTO Course VALUES ('301', '线性代数', '01');
+INSERT INTO Course VALUES ('401', '操作系统', '03');
+
+CREATE TABLE Score (
+  Sno TEXT NOT NULL,
+  Cno TEXT NOT NULL,
+  Grade REAL,
+  PRIMARY KEY (Sno, Cno),
+  FOREIGN KEY (Sno) REFERENCES Student(Sno),
+  FOREIGN KEY (Cno) REFERENCES Course(Cno)
+);
+INSERT INTO Score VALUES ('001', '101', 92);
+INSERT INTO Score VALUES ('001', '201', 95);
+INSERT INTO Score VALUES ('001', '401', 77);
+INSERT INTO Score VALUES ('002', '101', 95);
+INSERT INTO Score VALUES ('002', '201', 90);
+INSERT INTO Score VALUES ('002', '301', 85);
+INSERT INTO Score VALUES ('003', '101', 98);
+INSERT INTO Score VALUES ('003', '201', 96);
+INSERT INTO Score VALUES ('003', '301', 91);
+INSERT INTO Score VALUES ('004', '101', 91);
+INSERT INTO Score VALUES ('004', '201', 88);
+INSERT INTO Score VALUES ('004', '401', 79);
+INSERT INTO Score VALUES ('005', '201', 56);
+INSERT INTO Score VALUES ('005', '301', NULL);
+INSERT INTO Score VALUES ('005', '401', 80);
+INSERT INTO Score VALUES ('006', '301', 67);
+INSERT INTO Score VALUES ('006', '401', 76);
+`;
+
+// 008 号学生（仅学生记录，无成绩）：题库 23 改班级用
+const UNIS_008 = UNIS + `
+INSERT INTO Student VALUES ('008', '王小明', '男', '202601', '汉族');
+`;
+
+// DML 删除题在 UNIS_008 基础上再挂一条成绩（演示外键影响：先删 Score 再删 Student）
+const UNIS_DML = UNIS_008 + `
+INSERT INTO Score VALUES ('008', '101', 87);
+`;
+
 export const EXERCISES: Exercise[] = [
   // ========== 第 1 课：SELECT ==========
   {
@@ -373,6 +468,459 @@ export const EXERCISES: Exercise[] = [
       '    UPDATE employees SET salary = salary * 1.1 WHERE id = i;\n' +
       '  END IF;\n' +
       'END LOOP;'
+  },
+
+  // ========== 第 7 课：SQL Server 教务系统题库（27 题） ==========
+  // 统一语境：5 张表（Department/Teacher/Student/Course/Score），T-SQL。
+  // 说明：题面里的 学号/姓名/性别/班级/民族 对应 Student(Sno,Sname,Ssex,Sclass,Nation)；
+  // 课程号/课程名/教师 对应 Course(Cno,Cname,Tno)；成绩对应 Score(Sno,Cno,Grade)。
+  {
+    id: 'ex-unis-01-students',
+    dialect: 'tsql',
+    title: '题库 01：所有学生的学号、姓名、班级',
+    brief: '基础 SELECT：多列投影 + 排序（`ORDER BY` 缺省升序）。',
+    task: '查询所有学生的学号、姓名、班级，按学号升序。',
+    seedSql: UNIS,
+    checks: [
+      'outEquals("001,张三,202601|002,李四,202602|003,王五,202601|004,赵六,202602|005,钱七,202603|006,孙八,202603|007,周九,202603")'
+    ],
+    starterSql: 'SELECT ...\nFROM Student\nORDER BY ...;\n',
+    level: 1,
+    solution: 'SELECT Sno, Sname, Sclass FROM Student ORDER BY Sno;'
+  },
+  {
+    id: 'ex-unis-02-female-all',
+    dialect: 'tsql',
+    title: '题库 02：女学生的全部信息',
+    brief: '`SELECT *` 取整行；WHERE 等值过滤文本列。',
+    task: '查询所有女学生的全部信息（所有列）。',
+    seedSql: UNIS,
+    checks: [
+      'outEquals("002,李四,女,202602,汉族|004,赵六,女,202602,汉族|006,孙八,女,202603,汉族")'
+    ],
+    starterSql: 'SELECT * FROM Student WHERE ...;\n',
+    level: 1,
+    solution: "SELECT * FROM Student WHERE Ssex = '女';"
+  },
+  {
+    id: 'ex-unis-03-prof-teachers',
+    dialect: 'tsql',
+    title: '题库 03：职称不为空的教师',
+    brief: 'NULL 语义：`Prof = \'Professor\'` 取不出职称，必须用 `IS NOT NULL`（NULL 参与任何比较都是 NULL，不是 true）。',
+    task: '查询所有职称（Prof）不为空的教师姓名和职称。',
+    seedSql: UNIS,
+    checks: [
+      'outEquals("张三丰,Professor|李强,AssociateProfessor|王芳,Lecturer|赵磊,Lecturer")'
+    ],
+    starterSql: 'SELECT ... FROM Teacher WHERE ...;\n',
+    level: 1,
+    solution: 'SELECT Tname, Prof FROM Teacher WHERE Prof IS NOT NULL;'
+  },
+  {
+    id: 'ex-unis-04-course-names',
+    dialect: 'tsql',
+    title: '题库 04：课程表中所有课程名称',
+    brief: '投影单列 + DISTINCT 去重（课程名天然唯一，DISTINCT 是防御性写法）。',
+    task: '查询课程表中所有课程名称（去重，按课程号排序）。',
+    seedSql: UNIS,
+    checks: [
+      'outEquals("数据库|Java 程序设计|线性代数|操作系统")'
+    ],
+    starterSql: 'SELECT ... FROM Course ...;\n',
+    level: 1,
+    solution: 'SELECT DISTINCT Cname FROM Course ORDER BY Cno;'
+  },
+  {
+    id: 'ex-unis-05-grade90',
+    dialect: 'tsql',
+    title: '题库 05：成绩 ≥ 90 的记录',
+    brief: '数值比较 `>=`；结果排序让输出确定。',
+    task: '查询成绩表中成绩大于等于 90 分的记录，显示学号、课程号、成绩（按课程号、学号升序）。',
+    seedSql: UNIS,
+    checks: [
+      'outEquals("001,101,92|002,101,95|003,101,98|004,101,91|001,201,95|002,201,90|003,201,96|003,301,91")'
+    ],
+    starterSql: 'SELECT ... FROM Score WHERE ... ORDER BY ...;\n',
+    level: 2,
+    solution: 'SELECT Sno, Cno, Grade FROM Score WHERE Grade >= 90 ORDER BY Cno, Sno;'
+  },
+  {
+    id: 'ex-unis-06-order-by',
+    dialect: 'tsql',
+    title: '题库 06：多字段排序（班级升序 + 学号降序）',
+    brief: '多键排序：`ORDER BY a ASC, b DESC`——先按第一个键分组，组内再按第二个键排。',
+    task: '查询学生信息，结果按班级升序排列，同一个班级按学号降序（显示学号、姓名、班级）。',
+    seedSql: UNIS,
+    checks: [
+      'outEquals("003,王五,202601|001,张三,202601|004,赵六,202602|002,李四,202602|007,周九,202603|006,孙八,202603|005,钱七,202603")'
+    ],
+    starterSql: 'SELECT ... FROM Student ORDER BY ... ASC, ... DESC;\n',
+    level: 2,
+    solution: 'SELECT Sno, Sname, Sclass FROM Student ORDER BY Sclass ASC, Sno DESC;'
+  },
+  {
+    id: 'ex-unis-07-count',
+    dialect: 'tsql',
+    title: '题库 07：统计学生总数',
+    brief: '`COUNT(*)` 数行；`COUNT(列)` 只数该列非 NULL 的值。统计行数用 COUNT(*)。',
+    task: '统计一共有多少名学生。',
+    seedSql: UNIS,
+    checks: ['rows("SELECT COUNT(*) FROM Student", "7")'],
+    starterSql: 'SELECT ...\nFROM Student;\n',
+    level: 2,
+    solution: 'SELECT COUNT(*) AS 学生总数 FROM Student;'
+  },
+  {
+    id: 'ex-unis-08-course-avg',
+    dialect: 'tsql',
+    title: '题库 08：每门课程的平均分',
+    brief: '`GROUP BY` + 聚合：AVG 自动忽略 NULL（缺考成绩不参与平均）。',
+    task: '查询每门课程的平均分，输出课程号、平均分（按课程号排序）。',
+    seedSql: UNIS,
+    checks: [
+      'rows("SELECT COUNT(*) FROM (SELECT Cno FROM Score GROUP BY Cno HAVING AVG(Grade) BETWEEN 93.9 AND 94.1)", "1")',
+      'rows("SELECT COUNT(*) FROM (SELECT Cno FROM Score GROUP BY Cno HAVING AVG(Grade) BETWEEN 84.9 AND 85.1)", "1")',
+      'rows("SELECT COUNT(*) FROM (SELECT Cno FROM Score GROUP BY Cno HAVING AVG(Grade) BETWEEN 80.9 AND 81.1)", "1")',
+      'rows("SELECT COUNT(*) FROM (SELECT Cno FROM Score GROUP BY Cno HAVING AVG(Grade) BETWEEN 77.9 AND 78.1)", "1")'
+    ],
+    starterSql: 'SELECT Cno, ...\nFROM Score\nGROUP BY Cno\nORDER BY Cno;\n',
+    level: 2,
+    solution: 'SELECT Cno, AVG(Grade) AS 平均分 FROM Score GROUP BY Cno ORDER BY Cno;'
+  },
+  {
+    id: 'ex-unis-09-like-zhang',
+    dialect: 'tsql',
+    title: '题库 09：姓「张」的学生（模糊查询）',
+    brief: '`LIKE \'张%\'`：`%` 匹配零个或多个字符。姓张 = 姓名第一个字是「张」。',
+    task: '查询姓“张”的学生学号和姓名。',
+    seedSql: UNIS,
+    checks: ['outEquals("001,张三")'],
+    starterSql: 'SELECT ...\nFROM Student\nWHERE Sname LIKE ...;\n',
+    level: 2,
+    solution: "SELECT Sno, Sname FROM Student WHERE Sname LIKE '张%';"
+  },
+  {
+    id: 'ex-unis-10-absent',
+    dialect: 'tsql',
+    title: '题库 10：缺考记录（成绩为 NULL）',
+    brief: 'NULL 判断只能用 `IS NULL` / `IS NOT NULL`；`Grade = NULL` 永远不成立（NULL 比较结果还是 NULL）。',
+    task: '查询成绩为空（缺考）的学生学号和对应课程号。',
+    seedSql: UNIS,
+    checks: ['outEquals("005,301")'],
+    starterSql: 'SELECT ...\nFROM Score\nWHERE Grade ...;\n',
+    level: 2,
+    solution: 'SELECT Sno, Cno FROM Score WHERE Grade IS NULL;'
+  },
+  {
+    id: 'ex-unis-11-cs-teachers',
+    dialect: 'tsql',
+    title: '题库 11：「计算机系」的教师（两表连接）',
+    brief: 'INNER JOIN：教师挂在系别表上，按 `DeptNo` 连接。先想清楚"谁在哪张表"，再决定连接键。',
+    task: '查询“计算机系”的教师姓名、职称。',
+    seedSql: UNIS,
+    checks: [
+      'rows("SELECT COUNT(*) FROM Teacher t INNER JOIN Department d ON t.DeptNo = d.DeptNo WHERE d.DeptName = \'计算机系\'", "2")'
+    ],
+    starterSql: 'SELECT t.Tname, t.Prof\nFROM Teacher t JOIN Department d ON ...\nWHERE ...;\n',
+    level: 3,
+    solution: "SELECT t.Tname, t.Prof FROM Teacher t JOIN Department d ON t.DeptNo = d.DeptNo WHERE d.DeptName = '计算机系';"
+  },
+  {
+    id: 'ex-unis-12-join-score',
+    dialect: 'tsql',
+    title: '题库 12：学生 × 成绩（多表 inner join）',
+    brief: '三表连接：Student → Score → Course，两个 ON 条件一个都不能少（少一个会变成笛卡尔积）。',
+    task: '查询所有学生的学号、姓名，以及他们选修的课程号和成绩（只显示有成绩记录的学生）。',
+    seedSql: UNIS,
+    checks: [
+      'outEquals("001,张三,101,92|001,张三,201,95|001,张三,401,77|002,李四,101,95|002,李四,201,90|002,李四,301,85|003,王五,101,98|003,王五,201,96|003,王五,301,91|004,赵六,101,91|004,赵六,201,88|004,赵六,401,79|005,钱七,201,56|005,钱七,301,|005,钱七,401,80|006,孙八,301,67|006,孙八,401,76")'
+    ],
+    starterSql: 'SELECT s.Sno, s.Sname, sc.Cno, sc.Grade\nFROM Student s JOIN Score sc ON ... JOIN Course c ON ...;\n',
+    level: 3,
+    solution:
+      'SELECT s.Sno, s.Sname, sc.Cno, sc.Grade ' +
+      'FROM Student s JOIN Score sc ON s.Sno = sc.Sno JOIN Course c ON sc.Cno = c.Cno ' +
+      'ORDER BY s.Sno, sc.Cno;'
+  },
+  {
+    id: 'ex-unis-13-course-teacher',
+    dialect: 'tsql',
+    title: '题库 13：课程名称 × 授课教师姓名',
+    brief: 'Course.Tno 指向 Teacher：`JOIN Teacher ON Course.Tno = Teacher.Tno`。',
+    task: '查询课程名称、授课教师姓名。',
+    seedSql: UNIS,
+    checks: [
+      'outEquals("数据库,李强|Java 程序设计,李强|线性代数,张三丰|操作系统,王芳")'
+    ],
+    starterSql: 'SELECT c.Cname, t.Tname\nFROM Course c JOIN Teacher t ON ...\nORDER BY c.Cno;\n',
+    level: 3,
+    solution:
+      'SELECT c.Cname, t.Tname FROM Course c JOIN Teacher t ON c.Tno = t.Tno ORDER BY c.Cno;'
+  },
+  {
+    id: 'ex-unis-14-student-001',
+    dialect: 'tsql',
+    title: '题库 14：学号 001 所选课程名、成绩',
+    brief: 'WHERE 过滤 + JOIN：条件可以放在任意一张参与连接的表上。',
+    task: '查询学号为 001 的学生所选课程名、成绩。',
+    seedSql: UNIS,
+    checks: [
+      'outEquals("数据库,92|Java 程序设计,95|操作系统,77")'
+    ],
+    starterSql: 'SELECT c.Cname, sc.Grade\nFROM ... WHERE sc.Sno = \'001\'\nORDER BY c.Cno;\n',
+    level: 3,
+    solution:
+      "SELECT c.Cname, sc.Grade FROM Score sc JOIN Course c ON sc.Cno = c.Cno WHERE sc.Sno = '001' ORDER BY c.Cno;"
+  },
+  {
+    id: 'ex-unis-15-db-students',
+    dialect: 'tsql',
+    title: '题库 15：选修「数据库」的学生与成绩',
+    brief: '按"课程名"筛选要连到 Course 表；条件写在 Cname 上而不是 Cno 上，题目才可读。',
+    task: '查询所有选修了“数据库”课程的学生姓名和成绩。',
+    seedSql: UNIS,
+    checks: [
+      'outEquals("张三,92|李四,95|王五,98|赵六,91")'
+    ],
+    starterSql: 'SELECT s.Sname, sc.Grade\nFROM ... WHERE c.Cname = \'数据库\'\nORDER BY s.Sno;\n',
+    level: 3,
+    solution:
+      "SELECT s.Sname, sc.Grade FROM Student s " +
+      "JOIN Score sc ON s.Sno = sc.Sno JOIN Course c ON sc.Cno = c.Cno " +
+      "WHERE c.Cname = '数据库' ORDER BY s.Sno;"
+  },
+  {
+    id: 'ex-unis-16-left-join',
+    dialect: 'tsql',
+    title: '题库 16：所有学生及其选课（LEFT JOIN）',
+    brief:
+      'LEFT JOIN 左表全保留：没选课的 007 也要出来，Cname 显示 NULL。' +
+      '对比第 12 题——INNER JOIN 会把 007 整行丢掉。',
+    task: '查询所有学生姓名，以及他们选修课程的名称；没有选课的学生也要显示出来（课程名显示 NULL）。',
+    seedSql: UNIS,
+    checks: [
+      'outEquals("张三,数据库,92|张三,Java 程序设计,95|张三,操作系统,77|李四,数据库,95|李四,Java 程序设计,90|李四,线性代数,85|王五,数据库,98|王五,Java 程序设计,96|王五,线性代数,91|赵六,数据库,91|赵六,Java 程序设计,88|赵六,操作系统,79|钱七,Java 程序设计,56|钱七,线性代数,|钱七,操作系统,80|孙八,线性代数,67|孙八,操作系统,76|周九,,")'
+    ],
+    starterSql: 'SELECT s.Sname, c.Cname, sc.Grade\nFROM Student s LEFT JOIN Score sc ON ...\n         LEFT JOIN Course c ON ...\nORDER BY s.Sno, c.Cno;\n',
+    level: 4,
+    solution:
+      'SELECT s.Sname, c.Cname, sc.Grade ' +
+      'FROM Student s ' +
+      'LEFT JOIN Score sc ON s.Sno = sc.Sno ' +
+      'LEFT JOIN Course c ON sc.Cno = c.Cno ' +
+      'ORDER BY s.Sno, c.Cno;'
+  },
+  {
+    id: 'ex-unis-17-top-course',
+    dialect: 'tsql',
+    title: '题库 17：平均分最高的课程',
+    brief: '对"聚合结果"排序取第一：外层再套一层，`ORDER BY ... DESC` + 限行（SQL Server 用 TOP，标准写法 FETCH FIRST）。',
+    task: '查询平均分最高的课程的课程号、课程名称、平均分。',
+    seedSql: UNIS,
+    checks: [
+      'rows("SELECT COUNT(*) FROM Course c WHERE c.Cno IN (SELECT Cno FROM Score GROUP BY Cno HAVING AVG(Grade) BETWEEN 93.9 AND 94.1) AND c.Cname = \'数据库\'", "1")'
+    ],
+    starterSql: 'SELECT TOP 1 Cno, AVG(Grade) ... FROM Score GROUP BY Cno ORDER BY ... DESC;\n',
+    level: 4,
+    solution:
+      "SELECT c.Cno, c.Cname, sc.avg_g FROM (SELECT Cno, AVG(Grade) AS avg_g FROM Score GROUP BY Cno) sc " +
+      "JOIN Course c ON c.Cno = sc.Cno ORDER BY sc.avg_g DESC LIMIT 1;"
+  },
+  {
+    id: 'ex-unis-18-no-course',
+    dialect: 'tsql',
+    title: '题库 18：没选任何课程的学生',
+    brief: '两种等价写法：`NOT IN (子查询)` 或 `LEFT JOIN ... WHERE 右表列 IS NULL`。NOT IN 遇到子查询里有 NULL 会整体失效——这是经典坑。',
+    task: '查询没有选修任何课程的学生学号、姓名。',
+    seedSql: UNIS,
+    checks: ['outEquals("007,周九")'],
+    starterSql: 'SELECT Sno, Sname FROM Student WHERE Sno NOT IN (...);\n',
+    level: 4,
+    solution: "SELECT Sno, Sname FROM Student WHERE Sno NOT IN (SELECT Sno FROM Score);"
+  },
+  {
+    id: 'ex-unis-19-two-courses',
+    dialect: 'tsql',
+    title: '题库 19：至少选了 2 门课的学生',
+    brief: 'GROUP BY + `HAVING COUNT(...) >= 2`：对分组之后的"数量"过滤，WHERE 做不到。',
+    task: '查询至少选修了 2 门课的学生学号、姓名、选课门数。',
+    seedSql: UNIS,
+    checks: [
+      'outEquals("001,张三,3|002,李四,3|003,王五,3|004,赵六,3|005,钱七,3|006,孙八,2")'
+    ],
+    starterSql: 'SELECT s.Sno, s.Sname, COUNT(...)\nFROM Student s JOIN Score ... GROUP BY ... HAVING ...;\n',
+    level: 4,
+    solution:
+      'SELECT s.Sno, s.Sname, COUNT(sc.Cno) AS 选课门数 ' +
+      'FROM Student s JOIN Score sc ON s.Sno = sc.Sno ' +
+      'GROUP BY s.Sno, s.Sname HAVING COUNT(sc.Cno) >= 2 ORDER BY s.Sno;'
+  },
+  {
+    id: 'ex-unis-20-li-grades',
+    dialect: 'tsql',
+    title: '题库 20：「李」姓老师所授课程的全部成绩',
+    brief: '四表连接链：Teacher → Course → Score → Student。`LIKE \'李%\'` 按姓氏筛选教师。',
+    task:
+      '查询“李”姓老师所讲授课程的所有学生成绩，输出：教师姓名、课程名、学生姓名、成绩' +
+      '（按教师、课程号、学号排序）。',
+    seedSql: UNIS,
+    checks: [
+      'outEquals("李强,数据库,张三,92|李强,数据库,李四,95|李强,数据库,王五,98|李强,数据库,赵六,91|李强,Java 程序设计,张三,95|李强,Java 程序设计,李四,90|李强,Java 程序设计,王五,96|李强,Java 程序设计,赵六,88|李强,Java 程序设计,钱七,56")'
+    ],
+    starterSql:
+      'SELECT t.Tname, c.Cname, s.Sname, sc.Grade\nFROM Teacher t JOIN Course c ON ...\nJOIN Score sc ON ... JOIN Student s ON ... WHERE t.Tname LIKE ...;\n',
+    level: 5,
+    solution:
+      "SELECT t.Tname, c.Cname, s.Sname, sc.Grade " +
+      'FROM Teacher t JOIN Course c ON c.Tno = t.Tno ' +
+      'JOIN Score sc ON sc.Cno = c.Cno JOIN Student s ON s.Sno = sc.Sno ' +
+      "WHERE t.Tname LIKE '李%' ORDER BY t.Tname, c.Cno, s.Sno;"
+  },
+  {
+    id: 'ex-unis-21-create-student',
+    dialect: 'tsql',
+    title: '题库 21：DDL——建 Student 表（主键 + 检查 + 默认值）',
+    brief:
+      '三类约束：\n' +
+      '- 主键：`学号 INT PRIMARY KEY`（SQL Server）/ `Sno INTEGER PRIMARY KEY`（沙箱）\n' +
+      '- 检查：`CHECK (性别 IN (\'男\',\'女\'))`\n' +
+      '- 默认：`民族 VARCHAR(20) DEFAULT \'汉族\'`（不写该列时自动填）\n\n' +
+      '题面列名对应：学号=Sno、姓名=Sname、性别=Ssex、班级=Sclass、民族=Nation。',
+    task:
+      '写出创建 Student 表的 SQL 语句，包含：主键约束（学号）、性别检查约束（男/女）、民族默认值约束（默认汉族）。',
+    seedSql: '',
+    checks: [
+      'created("table", "Student")',
+      'column("table", "Student", "Sno")',
+      'column("table", "Student", "Sname")',
+      'column("table", "Student", "Ssex")',
+      'column("table", "Student", "Sclass")',
+      'column("table", "Student", "Nation")',
+      'match("(?i)CHECK\\s*\\(\\s*\\w+\\s+IN\\s*\\(\\s*\'男\'\\s*,\\s*\'女\'\\s*\\)")',
+      'match("(?i)DEFAULT\\s+\'汉族\'")'
+    ],
+    starterSql: 'CREATE TABLE Student (\n  学号 INT PRIMARY KEY,\n  ...\n);\n',
+    level: 2,
+    solution:
+      "CREATE TABLE Student (\n  Sno INT PRIMARY KEY,\n  Sname VARCHAR(50) NOT NULL,\n  Ssex CHAR(2) CHECK (Ssex IN ('男','女')),\n  Sclass VARCHAR(20) NOT NULL,\n  Nation VARCHAR(20) DEFAULT '汉族'\n);"
+  },
+  {
+    id: 'ex-unis-22-insert-student',
+    dialect: 'tsql',
+    title: '题库 22：DML——插入新学生（008 王小明）',
+    brief: 'INSERT 指定列 + VALUES。列顺序要与值一一对应。',
+    task: '插入一条新学生记录：学号 008，姓名 王小明，性别 男，班级 202601（民族用默认值，不写该列）。',
+    seedSql: UNIS,
+    checks: [
+      'rows("SELECT COUNT(*) FROM Student WHERE Sno = \'008\' AND Sname = \'王小明\' AND Ssex = \'男\' AND Sclass = \'202601\'", "1")'
+    ],
+    starterSql: 'INSERT INTO Student (...) VALUES (...);\n',
+    level: 2,
+    solution: "INSERT INTO Student (Sno, Sname, Ssex, Sclass) VALUES ('008', '王小明', '男', '202601');"
+  },
+  {
+    id: 'ex-unis-23-update-student',
+    dialect: 'tsql',
+    title: '题库 23：DML——修改 008 的班级',
+    brief: 'UPDATE 必带 WHERE，否则全表被改。先用 SELECT 预检命中行。',
+    task: '将学号 008 的学生班级修改为 202602（008 已预置在库中）。',
+    seedSql: UNIS_008,
+    checks: [
+      'rows("SELECT COUNT(*) FROM Student WHERE Sno = \'008\' AND Sclass = \'202602\'", "1")'
+    ],
+    starterSql: 'UPDATE Student SET Sclass = ... WHERE ...;\n',
+    level: 2,
+    solution: "UPDATE Student SET Sclass = '202602' WHERE Sno = '008';"
+  },
+  {
+    id: 'ex-unis-24-delete-student',
+    dialect: 'tsql',
+    title: '题库 24：DML——删除 008（注意外键）',
+    brief:
+      '外键约束（FK）：Score.Sno → Student.Sno。直接删 008 会被拒（他还有成绩记录）——' +
+      '**先删引用方的 Score 行，再删 Student 行**。这是生产事故的高频来源。',
+    task:
+      '008 已在库中且有一条成绩记录（101 课程，87 分）。删除学号 008 的学生记录；' +
+      '若直接删除失败，先删除他的成绩记录再删学生。',
+    seedSql: UNIS_DML,
+    checks: [
+      'rows("SELECT COUNT(*) FROM Student WHERE Sno = \'008\'", "0")',
+      'rows("SELECT COUNT(*) FROM Score WHERE Sno = \'008\'", "0")'
+    ],
+    starterSql: 'DELETE FROM Score WHERE ...;\nDELETE FROM Student WHERE ...;\n',
+    level: 3,
+    solution:
+      "DELETE FROM Score WHERE Sno = '008';\nDELETE FROM Student WHERE Sno = '008';"
+  },
+  {
+    id: 'ex-unis-25-per-student',
+    dialect: 'tsql',
+    title: '题库 25：每位学生的选课统计（平均 > 70）',
+    brief:
+      '嵌套 + 过滤 + 排序一条龙：子查询按学生聚合出"门数/最高/最低/平均"，外层 HAVING/WHERE 过滤平均分 > 70，最后 ORDER BY 平均分 DESC。' +
+      'INNER JOIN 保证"只统计有选课记录的学生"。',
+    task:
+      '查询每一位学生的学号、姓名、选课门数、最高分、最低分、平均分；只统计有选课记录的学生，' +
+      '并且过滤出平均分大于 70 的结果，按平均分降序排序。',
+    seedSql: UNIS,
+    checks: [
+      'outEquals("003,王五,3,98,91,95|002,李四,3,95,85,90|001,张三,3,95,77,88|004,赵六,3,91,79,86|006,孙八,2,76,67,71.5")'
+    ],
+    starterSql:
+      'SELECT s.Sno, s.Sname, t.cnt, t.maxg, t.ming, t.avg\nFROM Student s JOIN (...) t ON ... WHERE t.avg > 70 ORDER BY t.avg DESC;\n',
+    level: 5,
+    solution:
+      'SELECT s.Sno, s.Sname, t.cnt, t.maxg, t.ming, t.avg ' +
+      'FROM Student s JOIN (' +
+      'SELECT Sno, COUNT(*) AS cnt, MAX(Grade) AS maxg, MIN(Grade) AS ming, AVG(Grade) AS avg ' +
+      'FROM Score GROUP BY Sno) t ON s.Sno = t.Sno ' +
+      'WHERE t.avg > 70 ORDER BY t.avg DESC;'
+  },
+  {
+    id: 'ex-unis-26-two-courses',
+    dialect: 'tsql',
+    title: '题库 26：同时选了「数据库」和「Java」的学生',
+    brief:
+      '"同时选了 A 和 B" 的标准解法：两个子查询取交集（IN + IN，或 INTERSECT）。' +
+      '用 HAVING COUNT(DISTINCT Cname) = 2 是更优雅的等价写法。',
+    task: '查询同时选修了“数据库”和“Java 程序设计”两门课程的学生学号、姓名。',
+    seedSql: UNIS,
+    checks: [
+      'outEquals("001,张三|002,李四|003,王五|004,赵六")'
+    ],
+    starterSql:
+      'SELECT s.Sno, s.Sname\nFROM Student s\nWHERE s.Sno IN (SELECT Sno FROM Score ... WHERE Cno = ...)\n  AND s.Sno IN (SELECT Sno FROM Score ... WHERE Cno = ...);\n',
+    level: 5,
+    solution:
+      "SELECT s.Sno, s.Sname FROM Student s " +
+      "WHERE s.Sno IN (SELECT Sno FROM Score WHERE Cno = '101') " +
+      "AND s.Sno IN (SELECT Sno FROM Score WHERE Cno = '201') " +
+      'ORDER BY s.Sno;'
+  },
+  {
+    id: 'ex-unis-27-above-teacher',
+    dialect: 'tsql',
+    title: '题库 27：课程平均分高于该教师整体平均分的课程',
+    brief:
+      '自连接 + 相关子查询：对每门课程，把它的平均分与"该教师所有课的平均分"比。' +
+      '只教一门课的教师，课程均分 = 整体均分（严格大于不成立），自然被过滤掉。',
+    task:
+      '查询所有课程中，平均分高于该课程授课老师所教全部课程平均分的课程，' +
+      '输出：课程号、课程名、教师姓名、课程平均分、该教师授课整体平均分。',
+    seedSql: UNIS,
+    checks: [
+      'outEquals("101,数据库,李强,94,89")'
+    ],
+    starterSql:
+      'SELECT c.Cno, c.Cname, t.Tname, ca.avg, ta.avg\nFROM Course c JOIN Teacher t ON ...\nJOIN (课程均分) ca ON ...\nJOIN (教师整体均分) ta ON ... WHERE ...;\n',
+    level: 5,
+    solution:
+      "SELECT c.Cno, c.Cname, t.Tname, ca.avg AS 课程平均分, ta.avg AS 教师整体平均分 " +
+      'FROM Course c ' +
+      'JOIN Teacher t ON c.Tno = t.Tno ' +
+      'JOIN (SELECT Cno, AVG(Grade) AS avg FROM Score GROUP BY Cno) ca ON c.Cno = ca.Cno ' +
+      'JOIN (SELECT Tno, AVG(Grade) AS avg FROM Score sc JOIN Course cc ON sc.Cno = cc.Cno GROUP BY Tno) ta ON t.Tno = ta.Tno ' +
+      'WHERE ca.avg > ta.avg ORDER BY c.Cno;'
   }
 ];
 
@@ -461,5 +1009,48 @@ export const CURRICULUM: Lesson[] = [
       '**没有数据库？** 沙箱里学的语句（除方言特有函数）都能粘到真库验证。' +
       'SQL Server 可用 [LocalDB](https://learn.microsoft.com/sql/database-engine/configure-windows/sql-server-express-localdb) 免费体验。',
     exerciseIds: []
+  },
+  {
+    id: 'l7',
+    title: '第 7 课 · SQL Server 教务系统题库（27 题）',
+    dialect: 'tsql',
+    content:
+      '一套完整的"教务系统"实战题：Department / Teacher / Student / Course / Score 五张表，' +
+      '覆盖从基础查询到多表嵌套的全部高频考点，按难度分五档：\n\n' +
+      '- **基础（01–04）**：多列投影、`SELECT *`、`IS NOT NULL`、DISTINCT\n' +
+      '- **中档（05–10）**：比较过滤、多键排序、COUNT、GROUP BY 平均分、LIKE 模糊查询、缺考 `IS NULL`\n' +
+      '- **内连接（11–15）**：两表 / 三表 INNER JOIN，按课程名、学号筛选\n' +
+      '- **难题（16–20）**：LEFT JOIN、NOT IN、HAVING COUNT、四表连接链\n' +
+      '- **附加 + 压轴（21–27）**：DDL 建表（主键/CHECK/DEFAULT）+ DML 增删改（外键影响）+ 嵌套聚合统计 + 双课程交集 + "课程均分高于教师整体均分"\n\n' +
+      '每题都有自动判题与参考答案；配套 T-SQL 解答文档见项目 `题库/SQLServer题库.md`。',
+    exerciseIds: [
+      'ex-unis-01-students',
+      'ex-unis-02-female-all',
+      'ex-unis-03-prof-teachers',
+      'ex-unis-04-course-names',
+      'ex-unis-05-grade90',
+      'ex-unis-06-order-by',
+      'ex-unis-07-count',
+      'ex-unis-08-course-avg',
+      'ex-unis-09-like-zhang',
+      'ex-unis-10-absent',
+      'ex-unis-11-cs-teachers',
+      'ex-unis-12-join-score',
+      'ex-unis-13-course-teacher',
+      'ex-unis-14-student-001',
+      'ex-unis-15-db-students',
+      'ex-unis-16-left-join',
+      'ex-unis-17-top-course',
+      'ex-unis-18-no-course',
+      'ex-unis-19-two-courses',
+      'ex-unis-20-li-grades',
+      'ex-unis-21-create-student',
+      'ex-unis-22-insert-student',
+      'ex-unis-23-update-student',
+      'ex-unis-24-delete-student',
+      'ex-unis-25-per-student',
+      'ex-unis-26-two-courses',
+      'ex-unis-27-above-teacher'
+    ]
   }
 ];
