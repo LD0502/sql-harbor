@@ -7,6 +7,7 @@
 import { execSync } from 'node:child_process';
 import { cpSync, rmSync, renameSync, existsSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -26,8 +27,9 @@ if (!existsSync(join(distWeb, 'web.html'))) {
 }
 renameSync(join(distWeb, 'web.html'), join(distWeb, 'index.html'));
 
-// 先拷到仓库外暂存（下面要清空工作区，不能从 dist/ 里拷——它会被删）
-const staging = join(root, 'tmp-pages-stage');
+// 先拷到**仓库外**暂存（下面要清空工作区，不能从 dist/ 里拷——它会被删；
+// 暂存目录也不能建在仓库根目录内，否则"清空工作区"会把暂存目录自己删掉）
+const staging = join(tmpdir(), 'sql-harbor-pages-stage');
 if (existsSync(staging)) rmSync(staging, { recursive: true, force: true });
 cpSync(distWeb, staging, { recursive: true });
 
