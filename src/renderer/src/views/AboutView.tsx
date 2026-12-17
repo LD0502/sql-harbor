@@ -21,7 +21,7 @@ export function AboutView() {
           <li><b>Electron + React + TypeScript</b>：三进程隔离，preload 只暴露类型化 API。</li>
           <li><b>练习沙箱</b>：sql.js（WASM 版 SQLite）内存库 + 方言转译层（TOP→LIMIT、ISNULL/NVL→COALESCE、SYSDATE、VARCHAR2/NUMBER 类型映射等），离线、秒级、可重置。</li>
           <li><b>判题引擎</b>：主进程里对每个练习执行 seed → 用户 SQL → 断言（结果矩阵 / 行数 / 建表结构 / 正则结构检查）。</li>
-          <li><b>真实连接</b>：SQL Server 走 tedious（纯 JS）；Oracle 走 oracledb thin 模式（v6+，18c+ 零安装 Instant Client）。</li>
+          <li><b>真实连接</b>：SQL Server 走 tedious（纯 JS）；Oracle 走 oracledb thin 模式（v6+，19c 零安装 Instant Client）。</li>
         </ul>
       </div>
 

@@ -60,7 +60,7 @@ export function ConnectView() {
     <div className="view">
       <h2 className="page">🔌 连接真实数据库</h2>
       <p className="page-sub">
-        把沙箱里学的语句，粘到真实数据库验证。SQL Server 可用免费的 LocalDB；Oracle 需要 18c+ 实例（thin 模式零安装）。
+        把沙箱里学的语句，粘到真实数据库验证。SQL Server 可用免费的 LocalDB；Oracle 需要 19c 实例（thin 模式零安装）。
       </p>
 
       <div className="card">
@@ -157,7 +157,7 @@ export function ConnectView() {
         <ul style={{ lineHeight: 1.9, color: 'var(--ink-2)' }}>
           <li><b>SQL Server</b>：确认 SQL Server Browser / 实例已启动，防火墙放行 1433；sa 登录需在"安全性"里启用 SQL Server 和 Windows 身份验证的<b>混合模式</b>。</li>
           <li><b>LocalDB（零安装）</b>：安装 SQL Server Express 后，用 SQLCMD 执行 <code className="kbd">sqlcmd -l</code> 看可用实例，本工具填 <code className="kbd">.\LDB1</code> 之类的实例名（服务器栏）。</li>
-          <li><b>Oracle</b>：18c+ 走 thin 模式直接连；11g/12c 需要 Oracle Instant Client（thick 模式，二期支持）。</li>
+          <li><b>Oracle</b>：19c 走 thin 模式直接连；11g/12c 需要 Oracle Instant Client（thick 模式，二期支持）。</li>
           <li>本工具只在内存中连接、执行完即断开，不保存账号密码。</li>
         </ul>
       </div>

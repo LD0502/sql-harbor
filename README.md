@@ -11,7 +11,7 @@
 - **学习路径**：6 课递进——SELECT → WHERE/聚合 → 建表增删改 → JOIN/子查询 → 方言差异速查 → PL/SQL
 - **练习沙箱**：内存 SQLite（sql.js / WASM）+ 方言转译层。`TOP`→`LIMIT`、`ISNULL/NVL`→`COALESCE`、`SYSDATE`、`ROWNUM`、`VARCHAR2/NUMBER` 类型映射等常见写法自动转译并**明示差异**
 - **即时判题**：每条练习有可自动判分的断言（结果矩阵 / 行数 / 建表结构 / PL/SQL 结构检查），错在哪里一目了然
-- **真实连接**：SQL Server（tedious，纯 JS）与 Oracle（oracledb thin 模式，18c+ 零安装 Instant Client），浏览对象 + 查询执行
+- **真实连接**：SQL Server（tedious，纯 JS）与 Oracle（oracledb thin 模式，19c 零安装 Instant Client），浏览对象 + 查询执行
 - **网页版**：纯浏览器跑沙箱与练习（零 CPU 常驻、零安装）；「连接真实数据库」由一个轻量本地后端代理
 - **100% 纯 JS 依赖**：`npm install` 即用，无原生模块、无需重编译
 
@@ -112,7 +112,7 @@ server.js            网页版本地服务：静态分发 + /api/conn/* 真库�
 | 数据库 | 驱动 | 说明 |
 | --- | --- | --- |
 | SQL Server | tedious（纯 JS） | Express / LocalDB / Docker 均可；sa 需启用混合模式 |
-| Oracle 18c+ | oracledb thin | 零安装；11g/12c 需 Instant Client（路线图） |
+| Oracle 19c | oracledb thin | 零安装；11g/12c 需 Instant Client（路线图） |
 
 ## 路线图
 

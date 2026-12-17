@@ -190,7 +190,7 @@ async function oracleQuery(cfg: ConnConfig, sql: string): Promise<QueryResult> {
         : /ORA-01017/i.test(msg)
           ? '用户名或密码错误（ORA-01017）'
           : /NJS-999|NJS-026|thin/i.test(msg)
-            ? 'oracledb thin 模式无法连接：请确认目标为 Oracle 18c 及以上；更老版本需安装 Instant Client 改走 thick 模式'
+            ? 'oracledb thin 模式无法连接：请确认目标为 Oracle 19c 及以上；更老版本需安装 Instant Client 改走 thick 模式'
             : msg;
     return { ok: false, error: friendly, rows: null, columns: null, affected: 0, ms: Date.now() - t0 };
   }
