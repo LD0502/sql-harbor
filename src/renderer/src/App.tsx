@@ -86,7 +86,6 @@ export default function App() {
         <h1>
           <span className="logo">▚</span>SQL Harbor
         </h1>
-        <div className="sub">零门槛上手 SQL Server · Oracle<br />边学边练 · 一用就会</div>
       </div>
 
       <nav className="nav-section">
@@ -134,10 +133,6 @@ export default function App() {
           <div className="view">
             <div className="card hero" >
               <h2>你好，这里是 SQL Harbor 👋</h2>
-              <p>
-                不需要装 SQL Server，也不需要 Oracle：内置沙箱 + 即时判题，从 <b>建库建表</b> 到
-                <b> 增删改查 </b>再到 <b>方言差异</b>，边学边练。学完每一课，随时连真实数据库验证。
-              </p>
               <div className="row">
                 <button className="btn primary" onClick={() => nav({ kind: 'lesson', id: 'l1' })}>
                   开始第 1 课 →
