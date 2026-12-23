@@ -169,6 +169,178 @@ const UNIS_DML = UNIS_008 + `
 INSERT INTO Score VALUES ('008', '101', 87);
 `;
 
+// 「医院系统」题库种子（13 题共用；练习沙箱彼此隔离，seed 自包含）。
+// 数据设计要点（各题答案可确定性验证）：
+// - 医生 006 孙浩职称为 NULL（IS NOT NULL 题）；患者 1005 周婷婷电话 NULL（LIKE 题被自然排除）
+// - 医生均费：001=340、002=265、003=875、004=640、005=300；全院均费 487.5
+//   → "高于全院均费"只有 003/004；"均费 > 400"也只有 003/004
+// - 患者 1006 吴芳从未就诊（LEFT JOIN 计数 0 用）
+const HOSP = `
+CREATE TABLE Department (
+  DeptNo TEXT PRIMARY KEY,
+  DeptName TEXT NOT NULL,
+  Building TEXT
+);
+INSERT INTO Department VALUES ('01', '内科', 'A栋');
+INSERT INTO Department VALUES ('02', '外科', 'B栋');
+INSERT INTO Department VALUES ('03', '儿科', 'B栋');
+
+CREATE TABLE Doctor (
+  DrNo TEXT PRIMARY KEY,
+  DrName TEXT NOT NULL,
+  Title TEXT,
+  DeptNo TEXT,
+  FOREIGN KEY (DeptNo) REFERENCES Department(DeptNo)
+);
+INSERT INTO Doctor VALUES ('001', '张伟明', '主任医师', '01');
+INSERT INTO Doctor VALUES ('002', '李芳', '副主任医师', '01');
+INSERT INTO Doctor VALUES ('003', '王刚', '主治医师', '02');
+INSERT INTO Doctor VALUES ('004', '陈静', '主治医师', '02');
+INSERT INTO Doctor VALUES ('005', '赵雪', '副主任医师', '03');
+INSERT INTO Doctor VALUES ('006', '孙浩', NULL, '03');
+
+CREATE TABLE Patient (
+  PtNo TEXT PRIMARY KEY,
+  PtName TEXT NOT NULL,
+  Gender TEXT CHECK (Gender IN ('男', '女')),
+  Phone TEXT
+);
+INSERT INTO Patient VALUES ('1001', '刘敏', '女', '13800000001');
+INSERT INTO Patient VALUES ('1002', '陈大壮', '男', '13800000002');
+INSERT INTO Patient VALUES ('1003', '王小雨', '女', '13800000003');
+INSERT INTO Patient VALUES ('1004', '李国强', '男', '13800000004');
+INSERT INTO Patient VALUES ('1005', '周婷婷', '女', NULL);
+INSERT INTO Patient VALUES ('1006', '吴芳', '女', '13800000006');
+
+CREATE TABLE Consultation (
+  VisitNo TEXT PRIMARY KEY,
+  PtNo TEXT NOT NULL,
+  DrNo TEXT NOT NULL,
+  VisitDate TEXT NOT NULL,
+  Fee REAL NOT NULL,
+  FOREIGN KEY (PtNo) REFERENCES Patient(PtNo),
+  FOREIGN KEY (DrNo) REFERENCES Doctor(DrNo)
+);
+INSERT INTO Consultation VALUES ('V001', '1001', '001', '2026-01-05', 260);
+INSERT INTO Consultation VALUES ('V002', '1002', '003', '2026-01-06', 800);
+INSERT INTO Consultation VALUES ('V003', '1003', '005', '2026-01-08', 300);
+INSERT INTO Consultation VALUES ('V004', '1004', '002', '2026-01-10', 150);
+INSERT INTO Consultation VALUES ('V005', '1001', '002', '2026-01-12', 380);
+INSERT INTO Consultation VALUES ('V006', '1005', '001', '2026-01-15', 420);
+INSERT INTO Consultation VALUES ('V007', '1002', '004', '2026-01-18', 640);
+INSERT INTO Consultation VALUES ('V008', '1003', '003', '2026-01-20', 950);
+`;
+
+// 「公司 OA 系统」题库种子（13 题共用）。
+// 数据设计要点：
+// - 已批准请假天数：E001=5、E002=3、E004=5（2+3）、E005=1、E006=7、E007=3；E003 已批准为 0（pending 不算）
+//   → 人均（6 人有批准记录）平均 4 → 高于平均的：E006(7)、E001(5)、E004(5)
+// - 请假单 A005 已拒绝、A007 待审批：统计"已批准"时自然排除（新手坑）
+// - 项目预算：D01=1300000、D02=120000、D03=0
+const OA = `
+CREATE TABLE Department (
+  DeptNo TEXT PRIMARY KEY,
+  DeptName TEXT NOT NULL
+);
+INSERT INTO Department VALUES ('D01', '研发部');
+INSERT INTO Department VALUES ('D02', '市场部');
+INSERT INTO Department VALUES ('D03', '行政部');
+
+CREATE TABLE Employee (
+  EmpNo TEXT PRIMARY KEY,
+  EmpName TEXT NOT NULL,
+  Gender TEXT CHECK (Gender IN ('男', '女')),
+  DeptNo TEXT,
+  HireDate TEXT NOT NULL,
+  FOREIGN KEY (DeptNo) REFERENCES Department(DeptNo)
+);
+INSERT INTO Employee VALUES ('E001', '高翔', '男', 'D01', '2023-03-01');
+INSERT INTO Employee VALUES ('E002', '林小梅', '女', 'D01', '2023-06-15');
+INSERT INTO Employee VALUES ('E003', '郑凯', '男', 'D01', '2024-01-10');
+INSERT INTO Employee VALUES ('E004', '何静', '女', 'D02', '2022-09-01');
+INSERT INTO Employee VALUES ('E005', '马跃', '男', 'D02', '2024-05-20');
+INSERT INTO Employee VALUES ('E006', '秦岚', '女', 'D03', '2021-11-11');
+INSERT INTO Employee VALUES ('E007', '邓超群', '男', 'D03', '2024-08-01');
+INSERT INTO Employee VALUES ('E008', '王磊', '男', 'D01', '2026-03-01');
+
+CREATE TABLE Project (
+  ProjNo TEXT PRIMARY KEY,
+  ProjName TEXT NOT NULL,
+  DeptNo TEXT,
+  Budget REAL,
+  FOREIGN KEY (DeptNo) REFERENCES Department(DeptNo)
+);
+INSERT INTO Project VALUES ('P1', 'CRM 系统', 'D01', 500000);
+INSERT INTO Project VALUES ('P2', '官网改版', 'D02', 120000);
+INSERT INTO Project VALUES ('P3', '数据中台', 'D01', 800000);
+
+CREATE TABLE Leave (
+  ApplyNo TEXT PRIMARY KEY,
+  EmpNo TEXT NOT NULL,
+  Type TEXT NOT NULL,
+  Days REAL NOT NULL,
+  Status TEXT NOT NULL CHECK (Status IN ('approved', 'pending', 'rejected')),
+  FOREIGN KEY (EmpNo) REFERENCES Employee(EmpNo)
+);
+INSERT INTO Leave VALUES ('A001', 'E001', 'annual', 5, 'approved');
+INSERT INTO Leave VALUES ('A002', 'E002', 'annual', 3, 'approved');
+INSERT INTO Leave VALUES ('A003', 'E004', 'personal', 2, 'approved');
+INSERT INTO Leave VALUES ('A004', 'E005', 'sick', 1, 'approved');
+INSERT INTO Leave VALUES ('A005', 'E001', 'personal', 2, 'rejected');
+INSERT INTO Leave VALUES ('A006', 'E006', 'annual', 7, 'approved');
+INSERT INTO Leave VALUES ('A007', 'E003', 'sick', 4, 'pending');
+INSERT INTO Leave VALUES ('A008', 'E004', 'annual', 3, 'approved');
+INSERT INTO Leave VALUES ('A009', 'E007', 'personal', 3, 'approved');
+`;
+
+// 「银行系统」题库种子（13 题共用）。
+// 数据设计要点（各题答案可确定性验证）：
+// - 账户余额：A1001=52000、A1002=8800、A1003=156000、A1004=2300.5、A1005=4700；平均 44760.1
+//   → 高于平均的只有 A1001 / A1003
+// - 各账户净额（进-出）：A1001=8800、A1002=2500、A1003=-6000、A1004=0、A1005=25000
+//   → 分行净额：B01=36300（>0）、B02=-6000（压轴题唯一通过者）
+// - 存款（in）：T08 25000、T02 12000、T04 4000、T06 980.5（TOP 3 用）
+const BANK = `
+CREATE TABLE Branch (
+  BrNo TEXT PRIMARY KEY,
+  BrName TEXT NOT NULL,
+  City TEXT NOT NULL
+);
+INSERT INTO Branch VALUES ('B01', '朝阳支行', '北京');
+INSERT INTO Branch VALUES ('B02', '天河支行', '广州');
+
+CREATE TABLE Account (
+  AcctNo TEXT PRIMARY KEY,
+  AcctName TEXT NOT NULL,
+  BrNo TEXT NOT NULL,
+  Balance REAL,
+  FOREIGN KEY (BrNo) REFERENCES Branch(BrNo)
+);
+INSERT INTO Account VALUES ('A1001', '王建国', 'B01', 52000);
+INSERT INTO Account VALUES ('A1002', '李思远', 'B01', 8800);
+INSERT INTO Account VALUES ('A1003', '张慧敏', 'B02', 156000);
+INSERT INTO Account VALUES ('A1004', '陈志强', 'B02', 2300.5);
+INSERT INTO Account VALUES ('A1005', '赵一楠', 'B01', 4700);
+INSERT INTO Account VALUES ('A1006', '孙丽娜', 'B02', 3000);
+
+CREATE TABLE Txn (
+  TxnNo TEXT PRIMARY KEY,
+  AcctNo TEXT NOT NULL,
+  TxnType TEXT NOT NULL CHECK (TxnType IN ('in', 'out')),
+  Amount REAL NOT NULL,
+  TxnDate TEXT NOT NULL,
+  FOREIGN KEY (AcctNo) REFERENCES Account(AcctNo)
+);
+INSERT INTO Txn VALUES ('T01', 'A1001', 'out', 3200, '2026-02-10');
+INSERT INTO Txn VALUES ('T02', 'A1001', 'in', 12000, '2026-02-03');
+INSERT INTO Txn VALUES ('T03', 'A1002', 'out', 1500, '2026-02-11');
+INSERT INTO Txn VALUES ('T04', 'A1002', 'in', 4000, '2026-02-14');
+INSERT INTO Txn VALUES ('T05', 'A1003', 'out', 6000, '2026-02-08');
+INSERT INTO Txn VALUES ('T06', 'A1004', 'in', 980.5, '2026-02-15');
+INSERT INTO Txn VALUES ('T07', 'A1004', 'out', 980.5, '2026-02-09');
+INSERT INTO Txn VALUES ('T08', 'A1005', 'in', 25000, '2026-02-22');
+`;
+
 export const EXERCISES: Exercise[] = [
   // ========== 第 1 课：SELECT ==========
   {
@@ -857,6 +1029,557 @@ export const EXERCISES: Exercise[] = [
       'JOIN (SELECT Cno, AVG(Grade) AS avg FROM Score GROUP BY Cno) ca ON c.Cno = ca.Cno ' +
       'JOIN (SELECT Tno, AVG(Grade) AS avg FROM Score sc JOIN Course cc ON sc.Cno = cc.Cno GROUP BY Tno) ta ON t.Tno = ta.Tno ' +
       'WHERE ca.avg > ta.avg ORDER BY c.Cno;'
+  },
+
+  // ========== 医院系统题库（13 题）==========
+  {
+    id: 'ex-hos-01-patients',
+    dialect: 'tsql',
+    title: '医院 01：所有患者的编号、姓名、性别',
+    brief: '基础投影 + 排序：`ORDER BY PtNo` 保证输出确定。',
+    task: '查询所有患者的编号、姓名、性别，按编号升序。',
+    seedSql: HOSP,
+    checks: [
+      'outEquals("1001,刘敏,女|1002,陈大壮,男|1003,王小雨,女|1004,李国强,男|1005,周婷婷,女|1006,吴芳,女")'
+    ],
+    starterSql: 'SELECT ...\nFROM Patient\nORDER BY ...;\n',
+    level: 1,
+    solution: 'SELECT PtNo, PtName, Gender FROM Patient ORDER BY PtNo;'
+  },
+  {
+    id: 'ex-hos-02-male-patients',
+    dialect: 'tsql',
+    title: '医院 02：男患者的全部信息',
+    brief: '`SELECT *` 取整行；WHERE 等值过滤文本列。',
+    task: '查询所有男患者的全部信息，按编号升序。',
+    seedSql: HOSP,
+    checks: [
+      'outEquals("1002,陈大壮,男,13800000002|1004,李国强,男,13800000004")'
+    ],
+    starterSql: 'SELECT * FROM Patient WHERE ... ORDER BY ...;\n',
+    level: 1,
+    solution: "SELECT * FROM Patient WHERE Gender = '男' ORDER BY PtNo;"
+  },
+  {
+    id: 'ex-hos-03-titled-doctors',
+    dialect: 'tsql',
+    title: '医院 03：有职称的医生',
+    brief: 'NULL 语义：`Title = ...` 取不出职称，必须用 `IS NOT NULL`。',
+    task: '查询所有职称（Title）不为空的医生姓名和职称，按编号升序。',
+    seedSql: HOSP,
+    checks: [
+      'outEquals("张伟明,主任医师|李芳,副主任医师|王刚,主治医师|陈静,主治医师|赵雪,副主任医师")'
+    ],
+    starterSql: 'SELECT ... FROM Doctor WHERE ... ORDER BY ...;\n',
+    level: 1,
+    solution: 'SELECT DrName, Title FROM Doctor WHERE Title IS NOT NULL ORDER BY DrNo;'
+  },
+  {
+    id: 'ex-hos-04-high-fee',
+    dialect: 'tsql',
+    title: '医院 04：收费 ≥ 800 的就诊记录',
+    brief: '数值比较 `>=`；结果排序让输出确定。',
+    task: '查询收费大于等于 800 元的就诊记录（编号、金额），按金额降序。',
+    seedSql: HOSP,
+    checks: ['outEquals("V008,950|V002,800")'],
+    starterSql: 'SELECT ... FROM Consultation WHERE ... ORDER BY ...;\n',
+    level: 1,
+    solution: 'SELECT VisitNo, Fee FROM Consultation WHERE Fee >= 800 ORDER BY Fee DESC;'
+  },
+  {
+    id: 'ex-hos-05-doctor-avg',
+    dialect: 'tsql',
+    title: '医院 05：每位医生的平均收费',
+    brief: '`GROUP BY` + `AVG`：按医生分组算平均。',
+    task: '查询每位医生的平均收费（编号、平均分），按编号升序。',
+    seedSql: HOSP,
+    checks: [
+      'outEquals("001,340|002,265|003,875|004,640|005,300")'
+    ],
+    starterSql: 'SELECT DrNo, ...\nFROM Consultation\nGROUP BY DrNo\nORDER BY DrNo;\n',
+    level: 2,
+    solution: 'SELECT DrNo, AVG(Fee) AS avg_fee FROM Consultation GROUP BY DrNo ORDER BY DrNo;'
+  },
+  {
+    id: 'ex-hos-06-multi-order',
+    dialect: 'tsql',
+    title: '医院 06：按金额、编号排序就诊记录',
+    brief: '多键排序：`ORDER BY a DESC, b ASC`。',
+    task: '查询所有就诊记录（编号、金额），按金额降序；金额相同再按编号升序。',
+    seedSql: HOSP,
+    checks: [
+      'outEquals("V008,950|V002,800|V007,640|V006,420|V005,380|V003,300|V001,260|V004,150")'
+    ],
+    starterSql: 'SELECT ... FROM Consultation ORDER BY ... DESC, ...;\n',
+    level: 2,
+    solution: 'SELECT VisitNo, Fee FROM Consultation ORDER BY Fee DESC, VisitNo;'
+  },
+  {
+    id: 'ex-hos-07-count-patients',
+    dialect: 'tsql',
+    title: '医院 07：患者总数',
+    brief: '`COUNT(*)` 数行。',
+    task: '统计一共有多少名患者。',
+    seedSql: HOSP,
+    checks: ['rows("SELECT COUNT(*) FROM Patient", "6")'],
+    starterSql: 'SELECT ... FROM Patient;\n',
+    level: 2,
+    solution: 'SELECT COUNT(*) AS 患者总数 FROM Patient;'
+  },
+  {
+    id: 'ex-hos-08-like-phone',
+    dialect: 'tsql',
+    title: '医院 08：手机号以 138 开头的患者',
+    brief: '`LIKE \'138%\'`：`%` 匹配任意后缀；NULL 电话自然被排除。',
+    task: '查询手机号以 138 开头的患者编号，按编号升序。',
+    seedSql: HOSP,
+    checks: ['outEquals("1001|1002|1003|1004|1006")'],
+    starterSql: 'SELECT ... FROM Patient WHERE ... ORDER BY ...;\n',
+    level: 2,
+    solution: "SELECT PtNo FROM Patient WHERE Phone LIKE '138%' ORDER BY PtNo;"
+  },
+  {
+    id: 'ex-hos-09-null-phone',
+    dialect: 'tsql',
+    title: '医院 09：没有登记电话的患者',
+    brief: 'NULL 判断只能用 `IS NULL`；`Phone = NULL` 永远不成立。',
+    task: '查询电话为空（NULL）的患者编号。',
+    seedSql: HOSP,
+    checks: ['outEquals("1005")'],
+    starterSql: 'SELECT ... FROM Patient WHERE Phone ...;\n',
+    level: 2,
+    solution: 'SELECT PtNo FROM Patient WHERE Phone IS NULL;'
+  },
+  {
+    id: 'ex-hos-10-inner-dept-doctors',
+    dialect: 'tsql',
+    title: '医院 10：内科的医生（两表连接）',
+    brief: 'INNER JOIN：医生挂在科室表上，按 `DeptNo` 连接。',
+    task: '查询"内科"的医生姓名，按编号升序。',
+    seedSql: HOSP,
+    checks: ['outEquals("张伟明|李芳")'],
+    starterSql: 'SELECT t.DrName\nFROM Doctor t JOIN Department d ON ...\nWHERE ... ORDER BY ...;\n',
+    level: 3,
+    solution:
+      "SELECT t.DrName FROM Doctor t JOIN Department d ON t.DeptNo = d.DeptNo WHERE d.DeptName = '内科' ORDER BY t.DrNo;"
+  },
+  {
+    id: 'ex-hos-11-visit-3join',
+    dialect: 'tsql',
+    title: '医院 11：患者 × 医生 × 收费（三表连接）',
+    brief: '三表连接：Consultation → Patient、→ Doctor，两个 ON 条件缺一不可。',
+    task: '查询每次就诊的患者姓名、医生姓名、收费，按就诊编号升序。',
+    seedSql: HOSP,
+    checks: [
+      'outEquals("刘敏,张伟明,260|陈大壮,王刚,800|王小雨,赵雪,300|李国强,李芳,150|刘敏,李芳,380|周婷婷,张伟明,420|陈大壮,陈静,640|王小雨,王刚,950")'
+    ],
+    starterSql: 'SELECT p.PtName, d.DrName, c.Fee\nFROM Consultation c JOIN Patient p ON ... JOIN Doctor d ON ...\nORDER BY c.VisitNo;\n',
+    level: 3,
+    solution:
+      'SELECT p.PtName, d.DrName, c.Fee FROM Consultation c ' +
+      'JOIN Patient p ON c.PtNo = p.PtNo JOIN Doctor d ON c.DrNo = d.DrNo ORDER BY c.VisitNo;'
+  },
+  {
+    id: 'ex-hos-12-patient-count',
+    dialect: 'tsql',
+    title: '医院 12：每位患者的就诊次数（LEFT JOIN）',
+    brief: 'LEFT JOIN 左表全保留：没就诊的患者（1006）也出现，次数显示 0。',
+    task: '统计每位患者的就诊次数，患者全部列出，按编号升序。',
+    seedSql: HOSP,
+    checks: [
+      'outEquals("刘敏,2|陈大壮,2|王小雨,2|李国强,1|周婷婷,1|吴芳,0")'
+    ],
+    starterSql: 'SELECT p.PtName, COUNT(...)\nFROM Patient p LEFT JOIN Consultation c ON ... GROUP BY ... ORDER BY p.PtNo;\n',
+    level: 4,
+    solution:
+      'SELECT p.PtName, COUNT(c.VisitNo) AS cnt ' +
+      'FROM Patient p LEFT JOIN Consultation c ON p.PtNo = c.PtNo ' +
+      'GROUP BY p.PtNo ORDER BY p.PtNo;'
+  },
+  {
+    id: 'ex-hos-13-patient-stats',
+    dialect: 'tsql',
+    title: '医院 13：患者就诊统计（次数/总额/均费，总额>500）',
+    brief: '嵌套 + 过滤 + 排序：子查询按患者聚合，外层过滤总额 > 500，按总额降序。',
+    task:
+      '查询每位患者的就诊次数、收费总额、平均收费；只统计总额大于 500 的患者，按总额降序。',
+    seedSql: HOSP,
+    checks: [
+      'outEquals("陈大壮,2,1440,720|王小雨,2,1250,625|刘敏,2,640,320")'
+    ],
+    starterSql:
+      'SELECT p.PtName, t.cnt, t.total, t.avg\nFROM Patient p JOIN (...) t ON ... WHERE t.total > 500 ORDER BY t.total DESC;\n',
+    level: 5,
+    solution:
+      'SELECT p.PtName, t.cnt, t.total, t.avg ' +
+      'FROM Patient p JOIN (' +
+      'SELECT PtNo, COUNT(*) AS cnt, SUM(Fee) AS total, AVG(Fee) AS avg FROM Consultation GROUP BY PtNo) t ON p.PtNo = t.PtNo ' +
+      'WHERE t.total > 500 ORDER BY t.total DESC;'
+  },
+
+  // ========== 公司 OA 系统题库（13 题）==========
+  {
+    id: 'ex-oa-01-employees',
+    dialect: 'tsql',
+    title: 'OA 01：所有员工的编号、姓名、部门',
+    brief: '基础多表投影：员工连部门表取部门名。',
+    task: '查询所有员工的编号、姓名、部门名称，按编号升序。',
+    seedSql: OA,
+    checks: [
+      'outEquals("E001,高翔,研发部|E002,林小梅,研发部|E003,郑凯,研发部|E004,何静,市场部|E005,马跃,市场部|E006,秦岚,行政部|E007,邓超群,行政部|E008,王磊,研发部")'
+    ],
+    starterSql: 'SELECT ...\nFROM Employee e JOIN Department d ON ...\nORDER BY e.EmpNo;\n',
+    level: 1,
+    solution:
+      'SELECT e.EmpNo, e.EmpName, d.DeptName FROM Employee e ' +
+      'JOIN Department d ON e.DeptNo = d.DeptNo ORDER BY e.EmpNo;'
+  },
+  {
+    id: 'ex-oa-02-female-all',
+    dialect: 'tsql',
+    title: 'OA 02：女员工的全部信息',
+    brief: '`SELECT *` 取整行；WHERE 等值过滤。',
+    task: '查询所有女员工的全部信息，按编号升序。',
+    seedSql: OA,
+    checks: [
+      'outEquals("E002,林小梅,女,D01,2023-06-15|E004,何静,女,D02,2022-09-01|E006,秦岚,女,D03,2021-11-11")'
+    ],
+    starterSql: 'SELECT * FROM Employee WHERE ... ORDER BY ...;\n',
+    level: 1,
+    solution: "SELECT * FROM Employee WHERE Gender = '女' ORDER BY EmpNo;"
+  },
+  {
+    id: 'ex-oa-03-rd-projects',
+    dialect: 'tsql',
+    title: 'OA 03：研发部的所有项目',
+    brief: '按部门号筛选项目表；`ORDER BY ProjNo` 保证确定输出。',
+    task: '查询研发部（D01）的所有项目名称与预算，按项目编号升序。',
+    seedSql: OA,
+    checks: ['outEquals("CRM 系统,500000|数据中台,800000")'],
+    starterSql: 'SELECT ... FROM Project WHERE ... ORDER BY ...;\n',
+    level: 1,
+    solution: "SELECT ProjName, Budget FROM Project WHERE DeptNo = 'D01' ORDER BY ProjNo;"
+  },
+  {
+    id: 'ex-oa-04-approved-3d',
+    dialect: 'tsql',
+    title: 'OA 04：已批准且 ≥3 天的请假',
+    brief: '两个条件 `AND`：状态 + 天数；`AND` 让条件叠加。',
+    task: '查询已批准（approved）且天数 ≥3 的请假单（单号、员工号、天数），按单号升序。',
+    seedSql: OA,
+    checks: ['outEquals("A001,E001,5|A002,E002,3|A006,E006,7|A008,E004,3|A009,E007,3")'],
+    starterSql: 'SELECT ... FROM Leave WHERE ... AND ... ORDER BY ...;\n',
+    level: 2,
+    solution: "SELECT ApplyNo, EmpNo, Days FROM Leave WHERE Status = 'approved' AND Days >= 3 ORDER BY ApplyNo;"
+  },
+  {
+    id: 'ex-oa-05-days-by-type',
+    dialect: 'tsql',
+    title: 'OA 05：各请假类型已批准天数合计',
+    brief: '`GROUP BY` + `SUM`；只统计已批准（rejected/pending 不算）。',
+    task: '统计每种请假类型已批准的天数合计（类型、合计），按类型升序。',
+    seedSql: OA,
+    checks: ['outEquals("annual,18|personal,5|sick,1")'],
+    starterSql: 'SELECT Type, ...\nFROM Leave WHERE ...\nGROUP BY Type\nORDER BY Type;\n',
+    level: 2,
+    solution: "SELECT Type, SUM(Days) AS total FROM Leave WHERE Status = 'approved' GROUP BY Type ORDER BY Type;"
+  },
+  {
+    id: 'ex-oa-06-dept-headcount',
+    dialect: 'tsql',
+    title: 'OA 06：各部门人数（LEFT JOIN）',
+    brief: 'LEFT JOIN 部门表全保留：某部门无人时也出现，人数 0。',
+    task: '统计每个部门的员工人数（部门名、人数），按部门号升序。',
+    seedSql: OA,
+    checks: ['outEquals("研发部,4|市场部,2|行政部,2")'],
+    starterSql: 'SELECT d.DeptName, COUNT(...)\nFROM Department d LEFT JOIN Employee e ON ...\nGROUP BY ... ORDER BY d.DeptNo;\n',
+    level: 2,
+    solution:
+      'SELECT d.DeptName, COUNT(e.EmpNo) AS cnt FROM Department d ' +
+      'LEFT JOIN Employee e ON d.DeptNo = e.DeptNo GROUP BY d.DeptNo ORDER BY d.DeptNo;'
+  },
+  {
+    id: 'ex-oa-07-hired-2024',
+    dialect: 'tsql',
+    title: 'OA 07：2024 年及以后入职的员工',
+    brief: '日期按文本比较：`HireDate >= \'2024-01-01\'`（ISO 格式可直接比大小）。',
+    task: '查询 2024-01-01 及以后入职的员工编号、姓名，按入职日期升序。',
+    seedSql: OA,
+    checks: ['outEquals("E003,郑凯|E005,马跃|E007,邓超群|E008,王磊")'],
+    starterSql: 'SELECT ... FROM Employee WHERE ... ORDER BY ...;\n',
+    level: 2,
+    solution: "SELECT EmpNo, EmpName FROM Employee WHERE HireDate >= '2024-01-01' ORDER BY HireDate;"
+  },
+  {
+    id: 'ex-oa-08-like-wang',
+    dialect: 'tsql',
+    title: 'OA 08：姓「王」的员工（模糊查询）',
+    brief: '`LIKE \'王%\'`：姓名第一个字是「王」。',
+    task: '查询姓"王"的员工编号，按编号升序。',
+    seedSql: OA,
+    checks: ['outEquals("E008")'],
+    starterSql: 'SELECT ... FROM Employee WHERE ... ORDER BY ...;\n',
+    level: 2,
+    solution: "SELECT EmpNo FROM Employee WHERE EmpName LIKE '王%' ORDER BY EmpNo;"
+  },
+  {
+    id: 'ex-oa-09-emp-approved-days',
+    dialect: 'tsql',
+    title: 'OA 09：员工已批准请假天数（多表聚合）',
+    brief: '三表：Leave → Employee → Department；`GROUP BY` 按员工聚合已批准天数。',
+    task: '查询每位已批准请假员工的姓名、部门、已批准天数合计，按编号升序。',
+    seedSql: OA,
+    checks: [
+      'outEquals("高翔,研发部,5|林小梅,研发部,3|何静,市场部,5|马跃,市场部,1|秦岚,行政部,7|邓超群,行政部,3")'
+    ],
+    starterSql:
+      'SELECT e.EmpName, d.DeptName, SUM(...)\nFROM Leave l JOIN Employee e ON ... JOIN Department d ON ...\nWHERE ... GROUP BY ... ORDER BY e.EmpNo;\n',
+    level: 3,
+    solution:
+      'SELECT e.EmpName, d.DeptName, SUM(l.Days) AS total ' +
+      'FROM Leave l JOIN Employee e ON l.EmpNo = e.EmpNo JOIN Department d ON e.DeptNo = d.DeptNo ' +
+      "WHERE l.Status = 'approved' GROUP BY e.EmpNo, e.EmpName, d.DeptName ORDER BY e.EmpNo;"
+  },
+  {
+    id: 'ex-oa-10-rd-budget',
+    dialect: 'tsql',
+    title: 'OA 10：研发部项目预算合计',
+    brief: '`SUM` 聚合 + WHERE 过滤。',
+    task: '统计研发部（D01）所有项目的预算合计。',
+    seedSql: OA,
+    checks: ['rows("SELECT SUM(Budget) FROM Project WHERE DeptNo = \'D01\'", "1300000")'],
+    starterSql: 'SELECT ...\nFROM Project\nWHERE ...;\n',
+    level: 3,
+    solution: "SELECT SUM(Budget) AS total FROM Project WHERE DeptNo = 'D01';"
+  },
+  {
+    id: 'ex-oa-11-insert-employee',
+    dialect: 'tsql',
+    title: 'OA 11：DML——新增员工 E009',
+    brief: 'INSERT 指定列 + VALUES。列顺序要与值一一对应。',
+    task: '插入一名新员工：编号 E009，姓名 刘敏敏，性别 女，部门 D01，入职日期 2026-06-01。',
+    seedSql: OA,
+    checks: [
+      "rows(\"SELECT COUNT(*) FROM Employee WHERE EmpNo = 'E009' AND EmpName = '刘敏敏' AND Gender = '女' AND DeptNo = 'D01' AND HireDate = '2026-06-01'\", \"1\")"
+    ],
+    starterSql: 'INSERT INTO Employee (...) VALUES (...);\n',
+    level: 4,
+    solution:
+      "INSERT INTO Employee (EmpNo, EmpName, Gender, DeptNo, HireDate) VALUES ('E009', '刘敏敏', '女', 'D01', '2026-06-01');"
+  },
+  {
+    id: 'ex-oa-12-delete-employee',
+    dialect: 'tsql',
+    title: 'OA 12：DML——删除员工 E005（注意外键）',
+    brief:
+      '外键约束：Leave.EmpNo → Employee.EmpNo。E005 还有请假单，直接删会被拒——' +
+      '**先删引用方 Leave，再删 Employee**。',
+    task: '删除员工 E005 及其全部请假记录。若直接删除失败，先删他的请假单再删员工。',
+    seedSql: OA,
+    checks: [
+      "rows(\"SELECT COUNT(*) FROM Employee WHERE EmpNo = 'E005'\", \"0\")",
+      "rows(\"SELECT COUNT(*) FROM Leave WHERE EmpNo = 'E005'\", \"0\")"
+    ],
+    starterSql: 'DELETE FROM Leave WHERE ...;\nDELETE FROM Employee WHERE ...;\n',
+    level: 4,
+    solution:
+      "DELETE FROM Leave WHERE EmpNo = 'E005';\nDELETE FROM Employee WHERE EmpNo = 'E005';"
+  },
+  {
+    id: 'ex-oa-13-top-budget-dept',
+    dialect: 'tsql',
+    title: 'OA 13：项目预算合计最高的部门',
+    brief: '聚合 + 排序取第一：外层再套一层，`ORDER BY ... DESC` + 限行（`LIMIT 1`）。',
+    task: '查询项目预算合计最高的部门名称及其合计金额。',
+    seedSql: OA,
+    checks: ['outEquals("研发部,1300000")'],
+    starterSql:
+      'SELECT d.DeptName, ...\nFROM Department d LEFT JOIN Project p ON ...\nGROUP BY ... ORDER BY ... DESC LIMIT 1;\n',
+    level: 5,
+    solution:
+      'SELECT d.DeptName, COALESCE(SUM(p.Budget), 0) AS total ' +
+      'FROM Department d LEFT JOIN Project p ON d.DeptNo = p.DeptNo ' +
+      'GROUP BY d.DeptNo ORDER BY total DESC LIMIT 1;'
+  },
+
+  // ========== 银行系统题库（13 题）==========
+  {
+    id: 'ex-bank-01-accounts',
+    dialect: 'tsql',
+    title: '银行 01：所有账户的编号、户名、支行',
+    brief: '基础投影 + 排序：`ORDER BY AcctNo`。',
+    task: '查询所有账户的编号、户名、所属支行编号，按编号升序。',
+    seedSql: BANK,
+    checks: [
+      'outEquals("A1001,王建国,B01|A1002,李思远,B01|A1003,张慧敏,B02|A1004,陈志强,B02|A1005,赵一楠,B01|A1006,孙丽娜,B02")'
+    ],
+    starterSql: 'SELECT ...\nFROM Account\nORDER BY ...;\n',
+    level: 1,
+    solution: 'SELECT AcctNo, AcctName, BrNo FROM Account ORDER BY AcctNo;'
+  },
+  {
+    id: 'ex-bank-02-chaoyang',
+    dialect: 'tsql',
+    title: '银行 02：朝阳支行的全部账户',
+    brief: '`SELECT *` + WHERE 等值过滤支行编号。',
+    task: '查询朝阳支行（B01）的全部账户信息，按编号升序。',
+    seedSql: BANK,
+    checks: [
+      'outEquals("A1001,王建国,B01,52000|A1002,李思远,B01,8800|A1005,赵一楠,B01,4700")'
+    ],
+    starterSql: 'SELECT * FROM Account WHERE ... ORDER BY ...;\n',
+    level: 1,
+    solution: "SELECT * FROM Account WHERE BrNo = 'B01' ORDER BY AcctNo;"
+  },
+  {
+    id: 'ex-bank-03-sum-by-type',
+    dialect: 'tsql',
+    title: '银行 03：存/取总金额',
+    brief: '`GROUP BY TxnType` + `SUM`：in=存入、out=取出。',
+    task: '统计每种交易类型（in/out）的金额合计（类型、合计），按类型升序。',
+    seedSql: BANK,
+    checks: ['outEquals("in,41980.5|out,11680.5")'],
+    starterSql: 'SELECT TxnType, ...\nFROM Txn\nGROUP BY TxnType\nORDER BY TxnType;\n',
+    level: 1,
+    solution: 'SELECT TxnType, SUM(Amount) AS total FROM Txn GROUP BY TxnType ORDER BY TxnType;'
+  },
+  {
+    id: 'ex-bank-04-big-txn',
+    dialect: 'tsql',
+    title: '银行 04：金额 ≥ 5000 的交易',
+    brief: '数值比较 `>=`；按金额降序。',
+    task: '查询金额大于等于 5000 的交易（编号、金额），按金额降序。',
+    seedSql: BANK,
+    checks: ['outEquals("T08,25000|T02,12000|T05,6000")'],
+    starterSql: 'SELECT ... FROM Txn WHERE ... ORDER BY ...;\n',
+    level: 2,
+    solution: 'SELECT TxnNo, Amount FROM Txn WHERE Amount >= 5000 ORDER BY Amount DESC;'
+  },
+  {
+    id: 'ex-bank-05-balance-by-branch',
+    dialect: 'tsql',
+    title: '银行 05：各支行账户余额合计',
+    brief: '`GROUP BY BrNo` + `SUM(Balance)`。',
+    task: '统计每个支行的账户余额合计（支行、合计），按支行升序。',
+    seedSql: BANK,
+    checks: ['outEquals("B01,65500|B02,161300.5")'],
+    starterSql: 'SELECT BrNo, ...\nFROM Account\nGROUP BY BrNo\nORDER BY BrNo;\n',
+    level: 2,
+    solution: 'SELECT BrNo, SUM(Balance) AS total FROM Account GROUP BY BrNo ORDER BY BrNo;'
+  },
+  {
+    id: 'ex-bank-06-date-order',
+    dialect: 'tsql',
+    title: '银行 06：按交易日期排序',
+    brief: '日期按文本比较排序；多键 `ORDER BY a, b`。',
+    task: '查询所有交易（编号、日期），按日期升序；同日按编号升序。',
+    seedSql: BANK,
+    checks: [
+      'outEquals("T02,2026-02-03|T05,2026-02-08|T07,2026-02-09|T01,2026-02-10|T03,2026-02-11|T04,2026-02-14|T06,2026-02-15|T08,2026-02-22")'
+    ],
+    starterSql: 'SELECT ... FROM Txn ORDER BY ... ;\n',
+    level: 2,
+    solution: 'SELECT TxnNo, TxnDate FROM Txn ORDER BY TxnDate, TxnNo;'
+  },
+  {
+    id: 'ex-bank-07-count-accounts',
+    dialect: 'tsql',
+    title: '银行 07：账户总数',
+    brief: '`COUNT(*)` 数行。',
+    task: '统计一共有多少个账户。',
+    seedSql: BANK,
+    checks: ['rows("SELECT COUNT(*) FROM Account", "6")'],
+    starterSql: 'SELECT ... FROM Account;\n',
+    level: 2,
+    solution: 'SELECT COUNT(*) AS 账户总数 FROM Account;'
+  },
+  {
+    id: 'ex-bank-08-a1001-out',
+    dialect: 'tsql',
+    title: '银行 08：账户 A1001 的所有取款',
+    brief: '两个条件：账号 + 交易类型 `out`。',
+    task: '查询账户 A1001 的所有取款（out）交易编号与金额，按编号升序。',
+    seedSql: BANK,
+    checks: ['outEquals("T01,3200")'],
+    starterSql: 'SELECT ... FROM Txn WHERE ... AND ... ORDER BY ...;\n',
+    level: 2,
+    solution: "SELECT TxnNo, Amount FROM Txn WHERE AcctNo = 'A1001' AND TxnType = 'out' ORDER BY TxnNo;"
+  },
+  {
+    id: 'ex-bank-09-acct-branch-name',
+    dialect: 'tsql',
+    title: '银行 09：账户 × 支行（连接取名）',
+    brief: 'INNER JOIN：Account.BrNo → Branch.BrNo 取支行名。',
+    task: '查询每个账户的户名、支行名称、余额，按账户编号升序。',
+    seedSql: BANK,
+    checks: [
+      'outEquals("王建国,朝阳支行,52000|李思远,朝阳支行,8800|张慧敏,天河支行,156000|陈志强,天河支行,2300.5|赵一楠,朝阳支行,4700|孙丽娜,天河支行,3000")'
+    ],
+    starterSql: 'SELECT a.AcctName, b.BrName, a.Balance\nFROM Account a JOIN Branch b ON ... ORDER BY ...;\n',
+    level: 3,
+    solution:
+      'SELECT a.AcctName, b.BrName, a.Balance FROM Account a ' +
+      'JOIN Branch b ON a.BrNo = b.BrNo ORDER BY a.AcctNo;'
+  },
+  {
+    id: 'ex-bank-10-acct-txn-sum',
+    dialect: 'tsql',
+    title: '银行 10：各账户交易金额合计',
+    brief: '`GROUP BY AcctNo` + `SUM(Amount)`（进+出全部算进去）。',
+    task: '统计每个账户的交易金额合计（账号、合计），按账号升序。',
+    seedSql: BANK,
+    checks: [
+      'outEquals("A1001,15200|A1002,5500|A1003,6000|A1004,1961|A1005,25000")'
+    ],
+    starterSql: 'SELECT AcctNo, ...\nFROM Txn\nGROUP BY AcctNo\nORDER BY AcctNo;\n',
+    level: 3,
+    solution: 'SELECT AcctNo, SUM(Amount) AS total FROM Txn GROUP BY AcctNo ORDER BY AcctNo;'
+  },
+  {
+    id: 'ex-bank-11-net-by-account',
+    dialect: 'tsql',
+    title: '银行 11：各账户净额（进 - 出，LEFT JOIN）',
+    brief: '条件聚合 + LEFT JOIN：`SUM(CASE WHEN in THEN + ELSE - END)`；无交易账户兜 0。',
+    task: '计算每个账户的净额（存入减取出，无交易按 0），列出所有账户，按编号升序。',
+    seedSql: BANK,
+    checks: [
+      'outEquals("A1001,8800|A1002,2500|A1003,-6000|A1004,0|A1005,25000|A1006,0")'
+    ],
+    starterSql:
+      'SELECT a.AcctNo, COALESCE(SUM(CASE WHEN t.TxnType = \'in\' THEN t.Amount ELSE -t.Amount END), 0)\nFROM Account a LEFT JOIN Txn t ON ... GROUP BY ... ORDER BY ...;\n',
+    level: 4,
+    solution:
+      "SELECT a.AcctNo, COALESCE(SUM(CASE WHEN t.TxnType = 'in' THEN t.Amount ELSE -t.Amount END), 0) AS net " +
+      'FROM Account a LEFT JOIN Txn t ON a.AcctNo = t.AcctNo GROUP BY a.AcctNo ORDER BY a.AcctNo;'
+  },
+  {
+    id: 'ex-bank-12-top3-deposits',
+    dialect: 'tsql',
+    title: '银行 12：金额最大的 3 笔存款（TOP）',
+    brief: 'T-SQL 的 `TOP`：取前 N 行（沙箱自动转译成 `LIMIT`，真实 SQL Server 用 `TOP`）。',
+    task: '用 T-SQL 的 TOP 写出：金额最大的 3 笔存款（in）交易的编号与金额，按金额降序。',
+    seedSql: BANK,
+    checks: ['outEquals("T08,25000|T02,12000|T04,4000")'],
+    starterSql: 'SELECT TOP 3 ... FROM Txn WHERE ... ORDER BY ... DESC;\n',
+    level: 4,
+    solution: "SELECT TOP 3 TxnNo, Amount FROM Txn WHERE TxnType = 'in' ORDER BY Amount DESC;"
+  },
+  {
+    id: 'ex-bank-13-profitable-branch',
+    dialect: 'tsql',
+    title: '银行 13：净流入为正（进 > 出）的支行',
+    brief: '嵌套 + 条件聚合 + 过滤：先算各支行净额，再取净额 > 0 的支行。',
+    task: '查询交易净流入为正（存入总额大于取出总额）的支行编号及其净额。',
+    seedSql: BANK,
+    checks: ['outEquals("B01,36300")'],
+    starterSql:
+      'SELECT BrNo, net\nFROM (SELECT BrNo, SUM(...) AS net FROM ... GROUP BY BrNo)\nWHERE net > 0;\n',
+    level: 5,
+    solution:
+      'SELECT BrNo, net FROM (' +
+      "SELECT a.BrNo, COALESCE(SUM(CASE WHEN t.TxnType = 'in' THEN t.Amount ELSE -t.Amount END), 0) AS net " +
+      'FROM Account a LEFT JOIN Txn t ON a.AcctNo = t.AcctNo GROUP BY a.BrNo) ' +
+      'WHERE net > 0 ORDER BY BrNo;'
   }
 ];
 
@@ -946,7 +1669,7 @@ export const CURRICULUM: Lesson[] = [
       '- **内连接（11–15）**：两表 / 三表 INNER JOIN，按课程名、学号筛选\n' +
       '- **难题（16–20）**：LEFT JOIN、NOT IN、HAVING COUNT、四表连接链\n' +
       '- **附加 + 压轴（21–27）**：DDL 建表（主键/CHECK/DEFAULT）+ DML 增删改（外键影响）+ 嵌套聚合统计 + 双课程交集 + "课程均分高于教师整体均分"\n\n' +
-      '每题都有自动判题与参考答案；配套 T-SQL 解答文档见项目 `题库/SQLServer题库.md`。',
+      '做完这套，接着练医院、OA、银行三套实战题库。',
     exerciseIds: [
       'ex-unis-01-students',
       'ex-unis-02-female-all',
@@ -975,6 +1698,90 @@ export const CURRICULUM: Lesson[] = [
       'ex-unis-25-per-student',
       'ex-unis-26-two-courses',
       'ex-unis-27-above-teacher'
+    ]
+  },
+  {
+    id: 'l7',
+    title: '第 7 课 · 医院系统题库（13 题）',
+    dialect: 'tsql',
+    content:
+      '一套"医院系统"实战题：Department / Doctor / Patient / Consultation 四张表，' +
+      '覆盖基础查询、聚合、LEFT JOIN 计数与嵌套统计：\n\n' +
+      '- **基础（01–04）**：投影排序、`SELECT *`、`IS NOT NULL`、`>=` 过滤\n' +
+      '- **聚合（05–09）**：AVG 分组、多键排序、COUNT、LIKE、`IS NULL`\n' +
+      '- **连接（10–11）**：两表 / 三表 INNER JOIN\n' +
+      '- **压轴（12–13）**：LEFT JOIN 就诊次数 + 患者嵌套统计（总额过滤）\n\n' +
+      '做完这套，接着练 OA 与银行题库。',
+    exerciseIds: [
+      'ex-hos-01-patients',
+      'ex-hos-02-male-patients',
+      'ex-hos-03-titled-doctors',
+      'ex-hos-04-high-fee',
+      'ex-hos-05-doctor-avg',
+      'ex-hos-06-multi-order',
+      'ex-hos-07-count-patients',
+      'ex-hos-08-like-phone',
+      'ex-hos-09-null-phone',
+      'ex-hos-10-inner-dept-doctors',
+      'ex-hos-11-visit-3join',
+      'ex-hos-12-patient-count',
+      'ex-hos-13-patient-stats'
+    ]
+  },
+  {
+    id: 'l8',
+    title: '第 8 课 · 公司 OA 系统题库（13 题）',
+    dialect: 'tsql',
+    content:
+      '一套"公司 OA 系统"实战题：Department / Employee / Project / Leave 四张表，' +
+      '覆盖多表投影、状态过滤、分组聚合与 DML：\n\n' +
+      '- **基础（01–03）**：员工×部门投影、`SELECT *`、按部门筛选项目\n' +
+      '- **过滤 + 聚合（04–08）**：`AND` 组合条件、按类型 SUM、LEFT JOIN 部门人数、日期比较、LIKE\n' +
+      '- **多表聚合（09–10）**：员工已批准请假天数（三表）、部门预算合计\n' +
+      '- **DML + 压轴（11–13）**：INSERT 新员工、DELETE 员工（外键顺序）+ 预算最高部门\n\n' +
+      '做完这套，接着练银行题库。',
+    exerciseIds: [
+      'ex-oa-01-employees',
+      'ex-oa-02-female-all',
+      'ex-oa-03-rd-projects',
+      'ex-oa-04-approved-3d',
+      'ex-oa-05-days-by-type',
+      'ex-oa-06-dept-headcount',
+      'ex-oa-07-hired-2024',
+      'ex-oa-08-like-wang',
+      'ex-oa-09-emp-approved-days',
+      'ex-oa-10-rd-budget',
+      'ex-oa-11-insert-employee',
+      'ex-oa-12-delete-employee',
+      'ex-oa-13-top-budget-dept'
+    ]
+  },
+  {
+    id: 'l9',
+    title: '第 9 课 · 银行系统题库（13 题）',
+    dialect: 'tsql',
+    content:
+      '一套"银行系统"实战题：Branch / Account / Txn 三张表，' +
+      '覆盖基础查询、聚合、条件聚合（CASE WHEN）与 T-SQL 的 TOP：\n\n' +
+      '- **基础（01–03）**：账户投影、按支行过滤、按交易类型 SUM\n' +
+      '- **过滤 + 聚合（04–08）**：`>=` 过滤、按支行余额合计、日期排序、COUNT、双条件\n' +
+      '- **连接 + 分组（09–10）**：账户×支行名、各账户交易合计\n' +
+      '- **压轴（11–13）**：LEFT JOIN 净额（CASE WHEN 进−出）、TOP 3 存款 + 净流入为正的支行\n\n' +
+      '这是最后一套实战题库。全部做完，去「连接数据库」用真实 SQL Server 验证。',
+    exerciseIds: [
+      'ex-bank-01-accounts',
+      'ex-bank-02-chaoyang',
+      'ex-bank-03-sum-by-type',
+      'ex-bank-04-big-txn',
+      'ex-bank-05-balance-by-branch',
+      'ex-bank-06-date-order',
+      'ex-bank-07-count-accounts',
+      'ex-bank-08-a1001-out',
+      'ex-bank-09-acct-branch-name',
+      'ex-bank-10-acct-txn-sum',
+      'ex-bank-11-net-by-account',
+      'ex-bank-12-top3-deposits',
+      'ex-bank-13-profitable-branch'
     ]
   }
 ];
