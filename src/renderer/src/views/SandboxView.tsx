@@ -67,9 +67,6 @@ export function SandboxView() {
             <button className={dialect === 'oracle' ? 'active' : ''} onClick={() => setDialect('oracle')}>
               Oracle
             </button>
-            <button className={dialect === 'plsql' ? 'active' : ''} onClick={() => setDialect('plsql')}>
-              PL/SQL
-            </button>
           </div>
           <div className="spacer" />
           <button className="btn small" onClick={reset}>
@@ -102,7 +99,7 @@ export function SandboxView() {
         )}
       </div>
 
-      <div className="grid2" style={{ display: 'grid', gridTemplateColumns: '300px 1fr', gap: 14 }}>
+      <div className="grid-side">
         <div className="card" style={{ margin: 0 }}>
           <h3>表（点击看结构）</h3>
           {tables.length === 0 && <span style={{ color: 'var(--ink-2)' }}>（点"刷新表列表"加载）</span>}

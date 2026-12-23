@@ -6,7 +6,7 @@
 //   rows("sql", 期望值)       对数据库当前状态跑一条独立查询，取第一格比对
 //   created("table", 名)      建表类断言
 //   column("table", 表, 列)  列结构断言
-//   match("正则")            文本结构判定（PL/SQL 等不能执行的语法用它，配合 noExecute）
+//   match("正则")            文本结构判定（不能直接执行的语句用它，配合 noExecute）
 
 import type { Dialect, Exercise } from './types';
 
@@ -74,7 +74,7 @@ INSERT INTO orders VALUES (107, 3, 12800.0, NULL, 'pending', '2026-09-22');
 INSERT INTO orders VALUES (108, 4, 3500.0, 100.0, 'paid', '2026-11-03');
 `;
 
-// 「教务系统」题库的种子数据（第 7 课 27 题共用；练习沙箱彼此隔离，seed 自包含）。
+// 「教务系统」题库的种子数据（第 6 课 27 题共用；练习沙箱彼此隔离，seed 自包含）。
 // 数据设计要点（各题答案可确定性验证）：
 // - 学号/课程号/工号用 TEXT（'001' 样式），与题面一致
 // - 007 号未选课（左连接 / NOT IN 题）；005 号 301 课程缺考（Grade = NULL）
@@ -406,71 +406,7 @@ export const EXERCISES: Exercise[] = [
     solution: 'SELECT id, amount - NVL(discount, 0) AS paid FROM orders ORDER BY id;'
   },
 
-  // ========== 第 5 课：PL/SQL ==========
-  {
-    id: 'ex-plsql-block',
-    dialect: 'plsql',
-    title: 'PL/SQL：第一个匿名块',
-    brief:
-      'PL/SQL 是 Oracle 的过程语言：把"多条 SQL + 流程控制"打包。\n\n' +
-      '    DECLARE\n' +
-      '      变量 类型;\n' +
-      'BEGIN\n' +
-      '      语句;              -- 每条以 ; 结尾\n' +
-      'EXCEPTION\n' +
-      '      WHEN 异常 THEN ...;\n' +
-      'END;\n' +
-      '/\n\n' +
-      '沙箱不执行 PL/SQL，本练习按结构判分。',
-    task:
-      '写匿名块：声明 v_cnt NUMBER；SELECT COUNT(*) INTO v_cnt FROM employees；' +
-      'DBMS_OUTPUT.PUT_LINE 打印它。需含 DECLARE / BEGIN / END 结构。',
-    seedSql: '',
-    checks: [
-      'match("(?i)DECLARE")',
-      'match("(?i)SELECT\\s+COUNT\\(\\*\\)\\s+INTO\\s+v_cnt")',
-      'match("(?i)DBMS_OUTPUT.PUT_LINE")',
-      'match("(?i)END\\s*;")'
-    ],
-    starterSql: 'DECLARE\n  ...  -- 声明变量\nBEGIN\n  ...\nEND;\n/\n',
-    level: 4,
-    noExecute: true,
-    solution:
-      "DECLARE\n  v_cnt NUMBER;\nBEGIN\n  SELECT COUNT(*) INTO v_cnt FROM employees;\n  DBMS_OUTPUT.PUT_LINE('员工数: ' || v_cnt);\nEND;\n/"
-  },
-  {
-    id: 'ex-plsql-loop',
-    dialect: 'plsql',
-    title: 'PL/SQL：FOR 循环 + IF 调薪',
-    brief:
-      '过程化循环与分支：\n\n' +
-      '    FOR i IN (SELECT ...) LOOP\n' +
-      '      IF 条件 THEN ... END IF;\n' +
-      '    END LOOP;\n\n' +
-      '经典场景：给高薪员工自动加薪 10%。',
-    task:
-      '写 PL/SQL：FOR i IN (SELECT id FROM employees) LOOP 遍历员工，IF 工资 >= 15000 ' +
-      '则 UPDATE 该行 salary 加 10%（salary = salary * 1.1 WHERE id = i）。按结构判分。',
-    seedSql: '',
-    checks: [
-      'match("(?i)FOR\\s+\\w+\\s+IN\\s*\\(\\s*SELECT\\s+id\\s+FROM\\s+employees\\s*\\)\\s+LOOP")',
-      'match("(?i)IF\\s+\\w+\\s*>=\\s*15000\\s+THEN")',
-      'match("(?i)UPDATE\\s+employees\\s+SET\\s+salary\\s*=\\s*salary\\s*\\*\\s*1\\.?1\\s+WHERE\\s+id\\s*=\\s*\\w+")',
-      'match("(?i)END\\s+LOOP")'
-    ],
-    starterSql:
-      'FOR i IN (SELECT id FROM employees) LOOP\n  IF ... THEN\n    UPDATE ...;\n  END IF;\nEND LOOP;\n',
-    level: 5,
-    noExecute: true,
-    solution:
-      'FOR i IN (SELECT id FROM employees) LOOP\n' +
-      '  IF i >= 15000 THEN\n' +
-      '    UPDATE employees SET salary = salary * 1.1 WHERE id = i;\n' +
-      '  END IF;\n' +
-      'END LOOP;'
-  },
-
-  // ========== 第 7 课：SQL Server 教务系统题库（27 题） ==========
+  // ========== 第 6 课：SQL Server 教务系统题库（27 题） ==========
   // 统一语境：5 张表（Department/Teacher/Student/Course/Score），T-SQL。
   // 说明：题面里的 学号/姓名/性别/班级/民族 对应 Student(Sno,Sname,Ssex,Sclass,Nation)；
   // 课程号/课程名/教师 对应 Course(Cno,Cname,Tno)；成绩对应 Score(Sno,Cno,Grade)。
@@ -986,23 +922,11 @@ export const CURRICULUM: Lesson[] = [
   },
   {
     id: 'l5',
-    title: '第 5 课 · PL/SQL 入门（Oracle 过程语言）',
-    dialect: 'plsql',
-    content:
-      'PL/SQL 让 Oracle 能写"业务逻辑"，而不只是查数据：\n\n' +
-      '- 匿名块：DECLARE ... BEGIN ... END\n' +
-      '- 流程控制：IF / CASE / FOR / WHILE / LOOP\n' +
-      '- 异常处理：EXCEPTION WHEN ...\n\n' +
-      'SQL Server 对应 T-SQL（BATCH + IF / WHILE）。本练习按结构判分。',
-    exerciseIds: ['ex-plsql-block', 'ex-plsql-loop']
-  },
-  {
-    id: 'l6',
-    title: '第 6 课 · 连接真实数据库（动手）',
+    title: '第 5 课 · 连接真实数据库（动手）',
     dialect: 'tsql',
     content:
       '学够了，去连真库：\n\n' +
-      '1. 打开右侧"连接"页签\n' +
+      '1. 打开「连接数据库」页签\n' +
       '2. 选类型（SQL Server / Oracle），填服务器、端口、库名、账号密码\n' +
       '3. 点"测试连接"，成功后可浏览数据库里的表与对象\n' +
       '4. 在查询编辑器跑你写过的 SELECT，和沙箱结果对照\n\n' +
@@ -1011,8 +935,8 @@ export const CURRICULUM: Lesson[] = [
     exerciseIds: []
   },
   {
-    id: 'l7',
-    title: '第 7 课 · SQL Server 教务系统题库（27 题）',
+    id: 'l6',
+    title: '第 6 课 · SQL Server 教务系统题库（27 题）',
     dialect: 'tsql',
     content:
       '一套完整的"教务系统"实战题：Department / Teacher / Student / Course / Score 五张表，' +

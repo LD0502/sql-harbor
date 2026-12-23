@@ -23,7 +23,7 @@ function replaceWord(src: string, word: string, replacement: string): string {
  * @param sql 单条语句（多语句切分由执行层负责）
  * @param dialect 当前学习语境
  */
-export function transpile(sql: string, dialect: 'tsql' | 'oracle' | 'plsql'): TranspileResult {
+export function transpile(sql: string, dialect: 'tsql' | 'oracle'): TranspileResult {
   let out = sql;
   const notes: string[] = [];
 
@@ -62,7 +62,7 @@ export function transpile(sql: string, dialect: 'tsql' | 'oracle' | 'plsql'): Tr
     }
   }
 
-  if (dialect === 'oracle' || dialect === 'plsql') {
+  if (dialect === 'oracle') {
     // NVL(x, y) -> COALESCE(x, y)
     if (/\bNVL\s*\(/i.test(out)) {
       out = out.replace(/\bNVL\s*\(/gi, 'COALESCE(');

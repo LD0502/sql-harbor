@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { EditorView, lineNumbers, keymap } from '@codemirror/view';
 import { EditorState, Extension } from '@codemirror/state';
 import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands';
-import { sql, MSSQL, PLSQL, StandardSQL } from '@codemirror/lang-sql';
+import { sql, MSSQL, PLSQL } from '@codemirror/lang-sql';
 import ReactMarkdown from 'react-markdown';
 import type { Dialect, RunResult } from '../../shared/types';
 
@@ -29,7 +29,7 @@ export function SqlEditor({
   // 创建编辑器（随 readOnly / dialect 变化重建）
   useEffect(() => {
     if (!hostRef.current) return;
-    const sqlDialect = dialect === 'oracle' || dialect === 'plsql' ? PLSQL : MSSQL;
+    const sqlDialect = dialect === 'oracle' ? PLSQL : MSSQL;
     const extensions: Extension[] = [
       lineNumbers(),
       history(),

@@ -132,7 +132,7 @@ export function runExercise(
     return { passed: false, results: [], userSqlError: '练习环境初始化失败: ' + String(e instanceof Error ? e.message : e) };
   }
 
-  // 2. 用户 SQL（转译后执行；DDL 题允许 CREATE/DROP/ALTER；noExecute 题（如 PL/SQL）跳过）
+  // 2. 用户 SQL（转译后执行；DDL 题允许 CREATE/DROP/ALTER；noExecute 题跳过）
   let userSqlError: string | undefined;
   let affected = 0;
   if (!ex.noExecute) {
@@ -222,7 +222,7 @@ function parseCheck(check: string, userSql: string, dialect: Dialect): ParsedChe
   // rows("sql", n)：断言任意查询的行数
   // created("table", "x")：断言建表成功
   // column("table", "t", "c")：断言表有某列
-  // match("正则")：结构判分（PL/SQL 等不能执行的语句用）
+  // match("正则")：结构判分（不能直接执行的语句用）
   const m = check.match(/^(\w+)\s*\((.*)\)\s*$/);
   if (!m) return { description: check, sql: 'select 1', expectedDesc: check, kind: 'scalar', assert: () => true };
   const fn = m[1];

@@ -1,6 +1,6 @@
 // 主进程 <-> 渲染进程 之间传输的数据结构（渲染端也引用，放 shared 避免依赖 electron）。
 
-export type Dialect = 'tsql' | 'oracle' | 'plsql';
+export type Dialect = 'tsql' | 'oracle';
 
 export interface RunResult {
   ok: boolean;
@@ -33,7 +33,7 @@ export interface Exercise {
   level: 1 | 2 | 3 | 4 | 5;
   // 期望答案（点"显示参考"时才给，渲染端本地持有，不经过 IPC）
   solution?: string;
-  // 为 true 时不执行学员代码（PL/SQL 等结构判分题），只跑 match 检查
+  // 为 true 时不执行学员代码（结构判分题），只跑 match 检查
   noExecute?: boolean;
 }
 

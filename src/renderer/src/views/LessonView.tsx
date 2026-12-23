@@ -22,10 +22,10 @@ export function LessonView({
       <div className="lesson-head">
         <h2 className="page">{lesson.title}</h2>
         <span className="badge">
-          {lesson.dialect === 'tsql' ? 'T-SQL' : lesson.dialect === 'oracle' ? 'Oracle' : 'PL/SQL'}
+          {lesson.dialect === 'tsql' ? 'T-SQL' : 'Oracle'}
         </span>
       </div>
-      <p className="page-sub">读完知识点，把下面的每道题在练习沙箱里做完再进入下一课。</p>
+      <p className="page-sub">读完知识点，把本课练习做完再进入下一课。</p>
 
       <div className="card">
         <h3>📖 本课知识点</h3>

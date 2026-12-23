@@ -1,6 +1,6 @@
 # SQL Harbor · 数据库学习工作台
 
-> 开源数据库学习工具（**桌面版 + 网页版**）：**零门槛上手 SQL Server、Oracle 与 PL/SQL**，
+> 开源数据库学习工具（**桌面版 + 网页版**）：**零门槛上手 SQL Server 与 Oracle**，
 > 从建库建表到增删改查，边学边练，一用就会。
 
 不需要装 SQL Server，不需要 Oracle 实例——练习环境内置**离线沙箱**
@@ -8,11 +8,12 @@
 
 ## 特性
 
-- **学习路径**：6 课递进——SELECT → WHERE/聚合 → 建表增删改 → JOIN/子查询 → 方言差异速查 → PL/SQL
+- **学习路径**：5 课递进——SELECT → WHERE/聚合 → 建表增删改 → JOIN/子查询 → 方言差异速查 → 连真库 → 教务系统 27 题
 - **练习沙箱**：内存 SQLite（sql.js / WASM）+ 方言转译层。`TOP`→`LIMIT`、`ISNULL/NVL`→`COALESCE`、`SYSDATE`、`ROWNUM`、`VARCHAR2/NUMBER` 类型映射等常见写法自动转译并**明示差异**
-- **即时判题**：每条练习有可自动判分的断言（结果矩阵 / 行数 / 建表结构 / PL/SQL 结构检查），错在哪里一目了然
+- **即时判题**：每条练习有可自动判分的断言（结果矩阵 / 行数 / 建表结构 / 正则结构检查），错在哪里一目了然
 - **真实连接**：SQL Server（tedious，纯 JS）与 Oracle（oracledb thin 模式，19c 零安装 Instant Client），浏览对象 + 查询执行
 - **网页版**：纯浏览器跑沙箱与练习（零 CPU 常驻、零安装）；「连接真实数据库」由一个轻量本地后端代理
+- **响应式界面**：同一套代码跑桌面（Electron）/ 网页，自动适配 Web 端、平板端、手机端（手机侧栏收进顶栏抽屉）
 - **100% 纯 JS 依赖**：`npm install` 即用，无原生模块、无需重编译
 
 ## 快速开始
@@ -67,7 +68,7 @@ src/
 ├─ shared/          桌面 / 网页共用的平台无关层
 │  ├─ api.ts        window.sqlHarbor 的 API 契约（preload 与 web 各自实现）
 │  ├─ engine.ts     沙箱执行 + 判题引擎（sql.js 无关，纯函数）
-│  ├─ transpile.ts  方言转译层（T-SQL / Oracle / PL-SQL）
+│  ├─ transpile.ts  方言转译层（T-SQL / Oracle）
 │  ├─ demoDb.ts     演示库 shop（employees/orders/customers...）
 │  ├─ types.ts      主/渲染共享类型
 │  └─ exercises.ts  课程与练习数据（内容主体，加题就在这里）
@@ -86,7 +87,7 @@ server.js            网页版本地服务：静态分发 + /api/conn/* 真库�
 ```ts
 {
   id: 'ex-xxx',            // 唯一 id
-  dialect: 'oracle',       // tsql | oracle | plsql
+  dialect: 'oracle',       // tsql | oracle
   title: '...',
   brief: '知识点（markdown）',
   task: '任务描述',
@@ -96,12 +97,12 @@ server.js            网页版本地服务：静态分发 + /api/conn/* 真库�
     'rows("select count(*) from t", "5")',
     'created("table", "products")',
     'column("table", "products", "price")',
-    'match("(?i)FOR\\\\s+\\\\w+\\\\s+IN")'  // 结构判分（PL/SQL 题）
+    'match("(?i)FOR\\\\s+\\\\w+\\\\s+IN")'  // 结构判分（不能直接执行的语句）
   ],
   starterSql: '编辑器初始内容',
   level: 3,
   solution: '参考答案（学员点"显示参考"才看到）',
-  noExecute: true          // PL/SQL 等不能执行的题：只跑 match 检查
+  noExecute: true          // 不能执行学员代码的题：只跑 match 检查
 }
 ```
 
@@ -117,7 +118,6 @@ server.js            网页版本地服务：静态分发 + /api/conn/* 真库�
 ## 路线图
 
 - 更多课程：索引、事务、视图、触发器、函数与存储过程
-- PL/SQL 在线执行（解释器或对接本地实例）
 - 自定义数据集 / 自动出题 / 成绩导出
 - Oracle thick 模式（Instant Client）
 

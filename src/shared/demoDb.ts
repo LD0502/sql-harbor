@@ -2,7 +2,7 @@
 // 学员从第一课起就用这套数据，避免从零建库的挫败感；
 // 学"建库建表"的课程时，练习沙箱会用独立的空库 + seed。
 //
-// 语法保持三种方言通用（T-SQL / Oracle / PL-SQL 教学语境），
+// 语法保持两种方言通用（T-SQL / Oracle 教学语境），
 // 方言特有函数（ISNULL/NVL、TOP/FETCH、SYSDATE）在练习题里单独教。
 
 export const DEMO_DB = 'shop';

@@ -1,7 +1,7 @@
 {
   "name": "sql-harbor",
   "version": "0.1.0",
-  "description": "开源桌面数据库学习工具：零门槛上手 SQL Server / Oracle / PL-SQL，从建库建表到增删改查，边学边练。",
+  "description": "开源数据库学习工具：零门槛上手 SQL Server / Oracle，从建库建表到增删改查，边学边练。",
   "license": "MIT",
   "private": false,
   "main": "dist/main/index.js",

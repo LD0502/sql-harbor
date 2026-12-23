@@ -12,7 +12,7 @@ export function ExerciseView({ exId, onPass, onBack }: { exId: string; onPass: (
 
   const dialectLabel = useMemo(() => {
     if (!ex) return '';
-    return ex.dialect === 'tsql' ? 'SQL Server (T-SQL)' : ex.dialect === 'oracle' ? 'Oracle' : 'PL/SQL';
+    return ex.dialect === 'tsql' ? 'SQL Server (T-SQL)' : 'Oracle';
   }, [ex]);
 
   if (!ex) return null;
